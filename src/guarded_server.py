@@ -78,7 +78,7 @@ def _raw_gemini(prompt: str) -> requests.Response:
             resp._content = (b'{"candidates":[{"content":{"parts":[{"text":'
                              b'"(fake LLM) Answer based on the leaflet."}]}}]}')
         return resp
-    model = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     return requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
