@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MedRx – Doctor MVP</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.4rem; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    input, button { font-size: 1rem; padding: 0.5rem; }
+    button { margin-right: 0.5rem; cursor: pointer; }
+    pre { background: #f6f6f6; padding: 0.75rem; border-radius: 6px; white-space: pre-wrap; }
+    .warn { color: #b45309; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>MedRx – Doctor MVP</h1>
+  <p class="warn">Teaching prototype. Toy data. Not medical advice.</p>
+
+  <div class="card">
+    <h3>Check interaction</h3>
+    <input id="drugs" placeholder="warfarin paracetamol" style="width: 70%">
+    <button onclick="check()">Check</button>
+    <pre id="checkResult">(no result yet)</pre>
+    <div id="actions" style="display:none">
+      <button onclick="approve()">Approve</button>
+      <button onclick="reject()">Reject</button>
+      <button onclick="save()">Save</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Ask leaflet</h3>
+    <input id="drug" placeholder="warfarin" style="width: 30%">
+    <input id="question" placeholder="What is it for?" style="width: 40%">
+    <button onclick="ask()">Ask</button>
+    <pre id="askResult">(no result yet)</pre>
+  </div>
+
+  <script>
+    let lastId = null;
+    const API = "http://127.0.0.1:8765";
+
+    async function check() {
+      const drugs = document.getElementById("drugs").value.trim().split(/\s+/);
+      const r = await fetch(API + "/propose", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({drugs})
+      }).then(r => r.json());
+      document.getElementById("checkResult").textContent = JSON.stringify(r, null, 2);
+      lastId = r.proposal_id || null;
+      document.getElementById("actions").style.display = lastId ? "block" : "none";
+    }
+
+    async function ask() {
+      const drug = document.getElementById("drug").value.trim();
+      const question = document.getElementById("question").value.trim();
+      const r = await fetch(API + "/ask", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({drug, question})
+      }).then(r => r.json());
+      document.getElementById("askResult").textContent = JSON.stringify(r, null, 2);
+    }
+
+    async function approve() {
+      if (!lastId) return;
+      const r = await fetch(API + "/approve", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({proposal_id: lastId, approver: "doctor"})
+      }).then(r => r.json());
+      document.getElementById("checkResult").textContent = JSON.stringify(r, null, 2);
+    }
+
+    async function reject() {
+      if (!lastId) return;
+      const r = await fetch(API + "/reject", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({proposal_id: lastId, approver: "doctor"})
+      }).then(r => r.json());
+      document.getElementById("checkResult").textContent = JSON.stringify(r, null, 2);
+    }
+
+    async function save() {
+      if (!lastId) return;
+      const r = await fetch(API + "/save", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({proposal_id: lastId})
+      }).then(r => r.json());
+      document.getElementById("checkResult").textContent = JSON.stringify(r, null, 2);
+    }
+  </script>
+</body>
+</html>
