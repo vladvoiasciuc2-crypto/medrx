@@ -1,31 +1,54 @@
-# MedRx Lab 3
+# MedRx – Doctor version
 
-UML diagrams, risks, and design for the MedRx Doctor version.
+Teaching prototype for checking drug-drug interactions (Version D). Not medical advice.
 
-## UML Diagrams
+## Lab 3 – Design
 
-[📊 docs/uml/README.md](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/uml/README.md) – PlantUML diagrams rendered as images.
+- [UML diagrams](docs/uml/README.md)
+- [Risk register](docs/risk/risk-register.md)
+- [SWOT](docs/swot/swot-version-D.md)
+- [Design Document](docs/design/design-document.md)
+- [ADRs](docs/adr/)
+- [Guarded server exercises](docs/guarded-server/)
 
-## Risk Management
+## Lab 4 – MVP (walking skeleton)
 
-[🚨 docs/risk/risk-register.md](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/risk/risk-register.md) – Risk register + 3×3 risk matrix.
+### Run the server (stdio)
 
-## SWOT
+```bash
+cd src
+python guarded_server.py
+```
 
-[📊 docs/swot/swot-version-D.md](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/swot/swot-version-D.md) – SWOT analysis mapped to risks.
+### Environment variables (names only — never commit values)
 
-## Design Document
+| Variable | Purpose |
+|----------|---------|
+| `LLM_PROVIDER` | `fake` (offline, no key) or unset for Gemini |
+| `FAKE_LLM_FAILURES` | Number of 429s to simulate (fake mode) |
+| `GEMINI_API_KEY` | Required only when `LLM_PROVIDER` is not `fake` |
+| `GEMINI_MODEL` | Optional, default `gemini-flash-latest` |
 
-[📐 docs/design/design-document.md](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/design/design-document.md) – Design Document v1.0 (UML, patterns, ADRs, risks, AI safety, traceability, AI design review).
+### Run the smoke test
 
-## Architecture Decision Records
+From the repository root:
 
-- [ADR-0001](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/adr/0001-llm-time-budget-and-retry-limits.md) – LLM time budget and retry limits
-- [ADR-0002](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/adr/0002-review-gate-enforced-in-backend.md) – Review gate enforced in backend
-- [ADR-0003](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/adr/0003-llm-provider-and-fallback.md) – Gemini primary + Groq fallback
+```bash
+pip install fastmcp requests
+python tests/smoke_test_mvp.py
+```
 
-## Guarded MCP Server Exercises
+Expected: all checks PASS.
 
-[📄 Guarded MCP server exercises.pdf](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/guarded-server/Guarded%20MCP%20server%20exercises.pdf) – Full results with evidence (exercises 1–6).
+### Integration status (MVP path)
 
-[Summary table](https://github.com/vladvoiasciuc2-crypto/medrx-lab3/blob/main/docs/guarded-server/exercises-results.md)
+| Component | Status | Notes |
+|-----------|--------|-------|
+| MCP tools (ask_leaflet, propose_schedule, approve/reject, save) | Real | Lab 3 server |
+| Leaflet store (toy data) | Real | 3 drugs |
+| LLM adapter (fake + Gemini) | Real | Circuit breaker + retry |
+| Approval gate | Real | HIGH → BLOCKED in lab server; Spec FR-09 is approval |
+| UI | Stub | CLI / MCP Inspector for demo |
+| Groq fallback | Stub | Not implemented |
+
+**Commit:** this is the current `main` (mvp-rc candidate).
