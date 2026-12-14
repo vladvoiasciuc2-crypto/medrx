@@ -11,26 +11,20 @@ Teaching prototype for checking drug-drug interactions (Version D). Not medical 
 - [ADRs](docs/adr/)
 - [Guarded server exercises](docs/guarded-server/)
 
-## Lab 4 – MVP (walking skeleton)
+## Lab 4 – MVP
 
-### Interactive demo (recommended for presentation)
+### Web UI (recommended for presentation)
+
+```bash
+python web_server.py
+```
+
+Open http://127.0.0.1:8765 in a browser.
+
+### CLI demo (alternative)
 
 ```bash
 python demo_cli.py
-```
-
-Commands:
-- `check warfarin paracetamol` — propose schedule
-- `ask warfarin What is it for?` — ask about one drug
-- `approve <proposal_id>` / `reject <proposal_id>`
-- `save <proposal_id>`
-- `quit`
-
-### Run the server (stdio)
-
-```bash
-cd src
-python guarded_server.py
 ```
 
 ### Environment variables (names only — never commit values)
@@ -44,24 +38,18 @@ python guarded_server.py
 
 ### Run the smoke test
 
-From the repository root:
-
 ```bash
 pip install fastmcp requests
 python tests/smoke_test_mvp.py
 ```
 
-Expected: all checks PASS.
-
 ### Integration status (MVP path)
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| MCP tools (ask_leaflet, propose_schedule, approve/reject, save) | Real | Lab 3 server |
-| Leaflet store (toy data) | Real | 3 drugs |
-| LLM adapter (fake + Gemini) | Real | Circuit breaker + retry |
-| Approval gate | Real | HIGH → BLOCKED in lab server; Spec FR-09 is approval |
-| UI | Real (CLI) | `demo_cli.py` for Lab 5 demo |
+| MCP tools | Real | |
+| Leaflet store | Real | 3 drugs |
+| LLM adapter | Real | fake + Gemini |
+| Approval gate | Real | |
+| UI | Real (web) | `web_server.py` + `web/index.html` |
 | Groq fallback | Stub | Not implemented |
-
-**Commit:** this is the current `main` (mvp-rc candidate).
