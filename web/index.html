@@ -6,65 +6,86 @@
   <title>MedRx</title>
   <style>
     :root {
-      --bg: #f4f5f7;
+      --bg: #f0f2f5;
       --surface: #fff;
-      --border: #e1e4e8;
-      --text: #1a1a1a;
-      --muted: #6b7280;
-      --accent: #1d4ed8;
-      --accent-hover: #1e40af;
-      --ok: #047857;
-      --ok-bg: #ecfdf5;
-      --warn: #b45309;
-      --warn-bg: #fffbeb;
-      --bad: #b91c1c;
-      --bad-bg: #fef2f2;
+      --border: #d0d5dd;
+      --text: #1c1c1c;
+      --muted: #5c6370;
+      --accent: #0d6e6e;
+      --accent-hover: #0a5555;
+      --ok: #1a7f37;
+      --ok-bg: #e8f5e9;
+      --warn: #9a6700;
+      --warn-bg: #fff8e1;
+      --bad: #c62828;
+      --bad-bg: #ffebee;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: "Segoe UI", Tahoma, sans-serif;
       background: var(--bg);
       color: var(--text);
-      font-size: 14px;
+      font-size: 13px;
     }
     .app { display: flex; min-height: 100vh; }
     .sidebar {
-      width: 220px;
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      padding: 16px 0;
+      width: 200px;
+      background: #1a3a3a;
+      color: #e0e0e0;
       flex-shrink: 0;
     }
-    .sidebar h1 {
-      font-size: 15px;
-      font-weight: 600;
-      padding: 0 16px 16px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 8px;
+    .logo {
+      padding: 16px;
+      border-bottom: 1px solid #2a4a4a;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
+    .logo-icon {
+      width: 28px; height: 28px;
+      background: #0d6e6e;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 12px;
+      color: #fff;
+    }
+    .logo-text { font-size: 14px; font-weight: 600; color: #fff; }
+    .logo-sub { font-size: 10px; color: #8a9a9a; }
     .nav-item {
       display: block;
-      padding: 8px 16px;
-      color: var(--text);
+      padding: 10px 16px;
+      color: #c0c0c0;
       text-decoration: none;
       font-size: 13px;
+      border-left: 3px solid transparent;
     }
-    .nav-item:hover { background: #f9fafb; }
-    .nav-item.active { background: #eff6ff; color: var(--accent); font-weight: 500; }
-    .main { flex: 1; padding: 20px 24px; }
+    .nav-item:hover { background: #2a4a4a; color: #fff; }
+    .nav-item.active {
+      background: #0d6e6e;
+      color: #fff;
+      border-left-color: #4dd0c8;
+    }
+    .main { flex: 1; padding: 20px; }
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 4px;
       margin-bottom: 16px;
     }
     .panel-header {
-      padding: 12px 16px;
+      padding: 10px 14px;
+      background: #f8f9fa;
       border-bottom: 1px solid var(--border);
-      font-weight: 500;
-      font-size: 13px;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
     }
-    .panel-body { padding: 16px; }
+    .panel-body { padding: 14px; }
     label {
       display: block;
       font-size: 12px;
@@ -73,60 +94,59 @@
     }
     input {
       width: 100%;
-      padding: 8px 10px;
+      padding: 7px 10px;
       border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 14px;
+      border-radius: 3px;
+      font-size: 13px;
+      background: #fff;
     }
     input:focus { outline: none; border-color: var(--accent); }
-    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
     .row input { flex: 1; }
     button {
       background: var(--accent);
       color: #fff;
       border: none;
-      border-radius: 6px;
-      padding: 8px 14px;
-      font-size: 13px;
+      border-radius: 3px;
+      padding: 7px 14px;
+      font-size: 12px;
       font-weight: 500;
       cursor: pointer;
     }
     button:hover { background: var(--accent-hover); }
     button:disabled { opacity: 0.5; }
     button.outline {
-      background: transparent;
+      background: #fff;
       color: var(--text);
       border: 1px solid var(--border);
     }
-    button.outline:hover { background: #f9fafb; }
-    .result { margin-top: 12px; }
+    button.outline:hover { background: #f5f5f5; }
+    .result { margin-top: 10px; }
     .status {
       display: inline-block;
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 2px;
+      font-size: 10px;
       font-weight: 600;
-      margin-bottom: 6px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
     }
     .status.ok { background: var(--ok-bg); color: var(--ok); }
     .status.pending { background: var(--warn-bg); color: var(--warn); }
     .status.blocked, .status.refused { background: var(--bad-bg); color: var(--bad); }
-    .actions { display: none; gap: 6px; margin-top: 10px; }
+    .actions { display: none; gap: 6px; margin-top: 8px; }
     .actions.show { display: flex; }
     .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
-    .history {
-      max-height: 200px;
-      overflow-y: auto;
-    }
+    .history { max-height: 160px; overflow-y: auto; }
     .history-item {
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border);
+      padding: 6px 0;
+      border-bottom: 1px solid #eee;
       font-size: 12px;
     }
     .history-item:last-child { border-bottom: none; }
     .foot {
-      margin-top: 20px;
-      font-size: 11px;
+      margin-top: 16px;
+      font-size: 10px;
       color: var(--muted);
     }
   </style>
@@ -134,7 +154,13 @@
 <body>
   <div class="app">
     <aside class="sidebar">
-      <h1>MedRx</h1>
+      <div class="logo">
+        <div class="logo-icon">Rx</div>
+        <div>
+          <div class="logo-text">MedRx</div>
+          <div class="logo-sub">Clinical Tool</div>
+        </div>
+      </div>
       <a class="nav-item active" href="#">Interaction Check</a>
       <a class="nav-item" href="#">Leaflet Lookup</a>
       <a class="nav-item" href="#">History</a>
@@ -161,7 +187,7 @@
         <div class="panel-header">Ask Leaflet</div>
         <div class="panel-body">
           <label>Drug</label>
-          <input id="drug" placeholder="warfarin" style="margin-bottom:10px">
+          <input id="drug" placeholder="warfarin" style="margin-bottom:8px">
           <label>Question</label>
           <div class="row">
             <input id="question" placeholder="What is it for?">
@@ -205,7 +231,7 @@
       const el = document.getElementById("checkResult");
       let h = statusHtml(d.status);
       if (d.high_interactions?.length)
-        h += `<div style="color:var(--bad);font-size:12px;margin:4px 0">HIGH: ${d.high_interactions.map(p=>p.join("+")).join(", ")}</div>`;
+        h += `<div style="color:var(--bad);font-size:11px;margin:4px 0">HIGH: ${d.high_interactions.map(p=>p.join("+")).join(", ")}</div>`;
       if (d.reason) h += `<div>${d.reason}</div>`;
       if (d.proposal_id) h += `<div class="meta">${d.proposal_id}</div>`;
       el.innerHTML = h || "<span class='meta'>—</span>";
