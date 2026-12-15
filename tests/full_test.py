@@ -35,7 +35,7 @@ async def main() -> None:
         check("tools exposed", expected <= tools, f"got {tools}")
 
         # 2. Unknown drug refused
-        r = (await client.call_tool("ask_leaflet", {"drug": "aspirin", "question": "dose?"})).data
+        r = (await client.call_tool("ask_leaflet", {"drug": "codeine", "question": "dose?"})).data
         check("unknown drug -> REFUSED", r["status"] == "REFUSED")
 
         # 3. Known drug OK
