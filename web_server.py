@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse
 
@@ -17,6 +18,13 @@ from fastmcp import Client
 from guarded_server import mcp
 
 client = None
+loop = None
+
+
+def run_async(coro):
+    """Run a coroutine on the background loop and wait for the result."""
+    future = asyncio.run_coroutine_threadsafe(coro, loop)
+    return future.result(timeout=60)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -56,15 +64,15 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             if path == "/propose":
-                r = asyncio.run(client.call_tool("propose_schedule", {"drugs": data["drugs"]}))
+                r = run_async(client.call_tool("propose_schedule", {"drugs": data["drugs"]}))
             elif path == "/ask":
-                r = asyncio.run(client.call_tool("ask_leaflet", {"drug": data["drug"], "question": data["question"]}))
+                r = run_async(client.call_tool("ask_leaflet", {"drug": data["drug"], "question": data["question"]}))
             elif path == "/approve":
-                r = asyncio.run(client.call_tool("approve_proposal", {"proposal_id": data["proposal_id"], "approver": data.get("approver", "doctor")}))
+                r = run_async(client.call_tool("approve_proposal", {"proposal_id": data["proposal_id"], "approver": data.get("approver", "doctor")}))
             elif path == "/reject":
-                r = asyncio.run(client.call_tool("reject_proposal", {"proposal_id": data["proposal_id"], "approver": data.get("approver", "doctor")}))
+                r = run_async(client.call_tool("reject_proposal", {"proposal_id": data["proposal_id"], "approver": data.get("approver", "doctor")}))
             elif path == "/save":
-                r = asyncio.run(client.call_tool("save_schedule", {"proposal_id": data["proposal_id"]}))
+                r = run_async(client.call_tool("save_schedule", {"proposal_id": data["proposal_id"]}))
             else:
                 self.send_error(404)
                 return
@@ -73,13 +81,21 @@ class Handler(BaseHTTPRequestHandler):
             self._json(500, {"error": str(e)})
 
 
+def start_loop():
+    global loop
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    loop.run_forever()
+
+
 def main():
     global client
-    async def setup():
-        global client
-        client = Client(mcp)
-        await client.__aenter__()
-    asyncio.run(setup())
+    t = threading.Thread(target=start_loop, daemon=True)
+    t.start()
+    while loop is None:
+        pass
+    client = Client(mcp)
+    asyncio.run_coroutine_threadsafe(client.__aenter__(), loop).result()
     print("MedRx MVP UI: http://127.0.0.1:8765")
     HTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
 
