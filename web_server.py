@@ -12,7 +12,7 @@ import os
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
@@ -57,6 +57,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif path.startswith("/proposal/"):
+            try:
+                r = run_async(client.call_tool("get_proposal", {"proposal_id": unquote(path[len("/proposal/"):])}))
+                self._json(200, r.data)
+            except Exception as e:
+                self._json(500, {"error": str(e)})
         else:
             self.send_error(404)
 

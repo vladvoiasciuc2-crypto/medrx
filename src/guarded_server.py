@@ -232,6 +232,15 @@ def propose_schedule(drugs: list[str]) -> dict:
 
 
 @mcp.tool
+def get_proposal(proposal_id: str) -> dict:
+    """Read-only: return the current state of a proposal (used by the UI to restore it from history)."""
+    p = PROPOSALS.get(proposal_id)
+    if p is None:
+        return {"status": "REFUSED", "reason": "no such proposal"}
+    return {"proposal_id": proposal_id, **p}
+
+
+@mcp.tool
 def approve_proposal(proposal_id: str, approver: str) -> dict:
     """HUMAN step: approve a pending proposal."""
     p = PROPOSALS.get(proposal_id)

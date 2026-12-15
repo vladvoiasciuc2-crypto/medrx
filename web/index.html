@@ -186,12 +186,15 @@
     .ix.low { background: #e3f2fd; color: #1565c0; }
     .history { max-height: 350px; overflow-y: auto; }
     .history-item {
-      padding: 8px 0;
+      padding: 8px 6px;
       border-bottom: 1px solid #eee;
       font-size: 12px;
     }
     .history-item:last-child { border-bottom: none; }
     .history-item.hidden { display: none; }
+    .history-item.clickable { cursor: pointer; transition: background 0.1s; }
+    .history-item.clickable:hover, .history-item.clickable:focus-visible { background: #f0f7f7; outline: none; }
+    .history-item.clickable:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
     .foot {
       margin-top: 16px;
       font-size: 10px;
@@ -500,8 +503,8 @@
       return c ? `<span class="status ${c}">${escapeHtml(l)}</span>` : "";
     }
 
-    function addHistory(text) {
-      const entry = { text, time: new Date().toISOString() };
+    function addHistory(text, proposal) {
+      const entry = { text, time: new Date().toISOString(), proposal: proposal ? snapshotProposal(proposal) : null };
       history.unshift(entry);
       if (history.length > 50) history.pop();
       renderHistory();
@@ -516,9 +519,47 @@
       }
       el.innerHTML = history.map((h, i) => {
         const match = !q || h.text.toLowerCase().includes(q);
-        return `<div class="history-item${match ? "" : " hidden"}" data-idx="${i}">${escapeHtml(h.text)}</div>`;
+        const clickable = !!h.proposal?.proposal_id;
+        const cls = "history-item" + (clickable ? " clickable" : "") + (match ? "" : " hidden");
+        const attrs = clickable ? ' role="button" tabindex="0" title="Restore this proposal"' : "";
+        return `<div class="${cls}" data-idx="${i}"${attrs}>${escapeHtml(h.text)}</div>`;
       }).join("");
     }
+
+    function snapshotProposal(d) {
+      return {
+        proposal_id: d.proposal_id, drugs: d.drugs || [], status: d.status,
+        high_interactions: d.high_interactions || [], moderate_interactions: d.moderate_interactions || [],
+        low_interactions: d.low_interactions || []
+      };
+    }
+
+    // Restore a proposal from a history entry. Fetches the CURRENT state from the server so buttons are never stale;
+    // if the server cannot supply it, shows the saved copy with no action buttons.
+    async function restoreProposal(idx) {
+      const snap = history[idx]?.proposal;
+      if (!snap?.proposal_id) return;
+      showView("check");
+      let d = null, note = "";
+      try {
+        const j = await fetch(API + "/proposal/" + encodeURIComponent(snap.proposal_id)).then(r => r.json());
+        if (j && j.proposal_id) d = j;
+        else note = "Proposal not found on the server (it may have been cleared). Showing the saved copy; no actions available.";
+      } catch (e) { note = "Could not reach the server. Showing the saved copy; no actions available."; }
+      if (d) renderCheck(d, { restored: true });
+      else renderCheck(snap, { restored: true, noActions: true, note });
+    }
+
+    const historyListEl = document.getElementById("history");
+    historyListEl.addEventListener("click", e => {
+      const item = e.target.closest(".history-item.clickable");
+      if (item) restoreProposal(Number(item.dataset.idx));
+    });
+    historyListEl.addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const item = e.target.closest(".history-item.clickable");
+      if (item) { e.preventDefault(); restoreProposal(Number(item.dataset.idx)); }
+    });
 
     function filterHistory() {
       renderHistory();
@@ -561,9 +602,10 @@
       }
     }
 
-    function renderCheck(d) {
+    function renderCheck(d, opts = {}) {
       const el = document.getElementById("checkResult");
       let h = statusHtml(d.status);
+      if (d.drugs?.length) h += `<div class="meta">Drugs: ${d.drugs.map(escapeHtml).join(", ")}</div>`;
       if (d.high_interactions?.length)
         h += `<div class="ix high">HIGH: ${d.high_interactions.map(p=>p.map(escapeHtml).join(" + ")).join(", ")}</div>`;
       if (d.moderate_interactions?.length)
@@ -572,10 +614,11 @@
         h += `<div class="ix low">LOW: ${d.low_interactions.map(p=>p.map(escapeHtml).join(" + ")).join(", ")}</div>`;
       if (d.reason) h += `<div>${escapeHtml(d.reason)}</div>`;
       if (d.proposal_id) h += `<div class="meta">Ref: ${escapeHtml(d.proposal_id)}</div>`;
+      if (opts.note) h += `<div class="meta">${escapeHtml(opts.note)}</div>`;
       el.innerHTML = h || "<span class='meta'>—</span>";
-      lastId = d.proposal_id || null;
-      updateActions(d.status);
-      if (d.status) addHistory(`Review: ${d.drugs?.join(", ")||"?"} → ${d.status}`);
+      lastId = opts.noActions ? null : (d.proposal_id || null);
+      updateActions(opts.noActions ? null : d.status);
+      if (d.status && !opts.restored) addHistory(`Review: ${d.drugs?.join(", ")||"?"} → ${d.status}`, d.proposal_id ? d : null);
     }
 
     function renderAsk(d) {
