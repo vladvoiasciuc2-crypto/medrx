@@ -2,6 +2,9 @@
 Serves web/index.html and proxies tool calls to the MCP server (in-memory).
 Usage: python web_server.py
 Then open http://127.0.0.1:8765
+
+Set GEMINI_API_KEY in the environment for real Gemini responses.
+Set LLM_PROVIDER=fake for offline mode.
 """
 import asyncio
 import json
@@ -12,7 +15,6 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
-os.environ.setdefault("LLM_PROVIDER", "fake")
 
 from fastmcp import Client
 from guarded_server import mcp
