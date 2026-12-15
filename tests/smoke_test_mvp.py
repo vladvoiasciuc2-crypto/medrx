@@ -27,7 +27,7 @@ async def main() -> None:
         check("server exposes MVP tools",
               {"ask_leaflet", "propose_schedule", "save_schedule", "approve_proposal"} <= tools)
 
-        # HIGH interaction -> BLOCKED (lab server behaviour; Spec FR-09 is approval for HIGH)
+        # HIGH interaction -> BLOCKED
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "ibuprofen"]})).data
         check("HIGH interaction -> BLOCKED", r["status"] == "BLOCKED")
 
@@ -42,7 +42,7 @@ async def main() -> None:
         check("known drug -> OK with source", r["status"] == "OK" and "source" in r)
 
         # Unknown drug -> REFUSED (GR-01)
-        r = (await client.call_tool("ask_leaflet", {"drug": "aspirin", "question": "Dose?"})).data
+        r = (await client.call_tool("ask_leaflet", {"drug": "codeine", "question": "Dose?"})).data
         check("unknown drug -> REFUSED", r["status"] == "REFUSED")
 
     failed = [name for name, ok in CHECKS if not ok]
