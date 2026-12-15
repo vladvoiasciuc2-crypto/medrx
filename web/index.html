@@ -266,15 +266,20 @@
     .demo-wrap { padding: 12px 16px; border-top: 1px solid #2a4a4a; margin-top: 8px; }
     .demo-btn { width: 100%; }
     .demo-panel {
-      position: fixed; right: 16px; bottom: 16px; width: 330px; z-index: 200;
+      position: fixed; right: 16px; top: 16px; width: 380px; max-height: calc(100vh - 32px); overflow-y: auto; z-index: 200;
       background: #fff; border: 1px solid var(--border); border-radius: 4px;
       box-shadow: 0 6px 20px rgba(0,0,0,0.15); font-size: 12px;
     }
     .demo-panel[hidden] { display: none; }
+    /* while the demo panel is open it sits in its own column, so it never covers the Approve / Reject area */
+    @media (min-width: 900px) { body.demo-open .app { padding-right: 412px; } }
     .demo-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f8f9fa; border-bottom: 1px solid var(--border); font-weight: 600; }
     .demo-steps { list-style: none; padding: 8px 10px; }
     .demo-step { padding: 4px 0 4px 20px; position: relative; color: var(--muted); }
     .demo-step::before { content: "○"; position: absolute; left: 0; }
+    .demo-step.ready { color: var(--text); font-weight: 600; }
+    .demo-step.ready::before { content: "➜"; color: var(--accent); }
+    .demo-step .demo-note { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
     .demo-step.running { color: var(--text); font-weight: 600; }
     .demo-step.running::before { content: "▶"; color: var(--accent); }
     .demo-step.done { color: var(--ok); }
@@ -299,7 +304,10 @@
       <div class="nav-item active" data-view="check" onclick="showView('check')">Interaction Check</div>
       <div class="nav-item" data-view="leaflet" onclick="showView('leaflet')">Leaflet Lookup</div>
       <div class="nav-item" data-view="history" onclick="showView('history')">History</div>
-      <div class="demo-wrap"><button id="demoBtn" class="demo-btn small" onclick="runDemo()">▶ Run demo</button></div>
+      <div class="demo-wrap">
+        <button id="demoBtn" class="demo-btn small" onclick="runDemo()" title="Runs all steps automatically">▶ Run demo</button>
+        <button id="demoStepBtn" class="demo-btn small outline" onclick="runDemo({stepped:true})" style="margin-top:6px" title="You advance each step with Next or the → key">▶▶ Step by step</button>
+      </div>
     </aside>
     <main class="main">
       <div id="view-check" class="view active">
@@ -375,8 +383,9 @@
 
   <div id="demoPanel" class="demo-panel" hidden>
     <div class="demo-head">
-      <span>Demo walkthrough</span>
+      <span id="demoTitle">Demo walkthrough</span>
       <span>
+        <button id="demoNext" class="small" onclick="demoNext()" hidden>Next ▶</button>
         <button id="demoStop" class="small outline" onclick="stopDemo()" hidden>Stop</button>
         <button id="demoClose" class="small outline" onclick="closeDemo()">Close</button>
       </span>
@@ -858,15 +867,25 @@
     }
 
     // ---- Demo walkthrough: drives the real UI and real server requests ----
+    // Two modes: "Run demo" (automatic) and "Step by step" (the presenter clicks Next / presses → between steps).
     const DEMO_STEPS = [
       "HIGH interaction: warfarin + aspirin → PENDING_APPROVAL (physician review)",
-      "MODERATE interaction: simvastatin + amlodipine → OK (no review needed)",
+      "Non-HIGH check: simvastatin + amlodipine → OK (no review needed)",
       "Leaflet question: metformin and alcohol",
-      "History restore: reopen the HIGH proposal pending review",
-      "Review gate: approve needs a name + 'I have reviewed this' → APPROVED → SAVED"
+      "History restore: reopen the HIGH check, still pending review",
+      "Review gate 1/2: approve without confirmation → refused",
+      "Review gate 2/2: name + 'I have reviewed this' → APPROVED → SAVED"
+    ];
+    const DEMO_NOTES = [
+      "A HIGH interaction is not blocked: it waits for the physician. Shows the one-sentence summary, the verbatim leaflet quote with source, and the full leaflet section.",
+      "Without a HIGH interaction no physician review is needed: status OK. The MODERATE interaction still shows its quote, and the check can be saved directly.",
+      "Answers use only the stored leaflet text; unknown drugs are refused.",
+      "Restoring from the Activity Log reloads the current server state: still pending, with Approve and Reject.",
+      "An approver name is typed but 'I have reviewed this' is not ticked: Approve is disabled, and the backend refuses it too.",
+      "With name + confirmation the check is APPROVED, who and when are recorded, and only then can it be saved."
     ];
     const DEMO_TYPE_MS = 45, DEMO_PAUSE_MS = 900;
-    let demoRunning = false, demoStopRequested = false;
+    let demoRunning = false, demoStopRequested = false, demoNextResolve = null;
 
     function demoSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     function demoCheckStop() { if (demoStopRequested) throw new Error("stopped by user"); }
@@ -875,7 +894,8 @@
     function renderDemoSteps(states) {
       document.getElementById("demoSteps").innerHTML = DEMO_STEPS.map((s, i) => {
         const st = states[i] || { state: "pending", detail: "" };
-        return `<li class="demo-step ${st.state}" data-step="${i}">${escapeHtml(s)}${st.detail ? `<span class="demo-detail">${escapeHtml(st.detail)}</span>` : ""}</li>`;
+        const note = ["ready", "running"].includes(st.state) ? `<span class="demo-note">${escapeHtml(DEMO_NOTES[i] || "")}</span>` : "";
+        return `<li class="demo-step ${st.state}" data-step="${i}">${escapeHtml(s)}${note}${st.detail ? `<span class="demo-detail">${escapeHtml(st.detail)}</span>` : ""}</li>`;
       }).join("");
     }
 
@@ -890,34 +910,50 @@
       }
     }
 
-    function stopDemo() { if (demoRunning) demoStopRequested = true; }
-    function closeDemo() { if (!demoRunning) document.getElementById("demoPanel").hidden = true; }
+    function demoNext() { if (demoNextResolve) { const r = demoNextResolve; demoNextResolve = null; r(); } }
+    function stopDemo() { if (demoRunning) { demoStopRequested = true; demoNext(); } }
+    function closeDemo() { if (!demoRunning) { document.getElementById("demoPanel").hidden = true; document.body.classList.remove("demo-open"); } }
+    // Presenter shortcut in step-by-step mode: right arrow = Next
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight" && demoNextResolve && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) { e.preventDefault(); demoNext(); }
+    });
 
-    async function runDemo() {
+    async function runDemo(opts) {
       if (demoRunning) return;
+      const stepped = !!(opts && opts.stepped);
       demoRunning = true;
       demoStopRequested = false;
-      const btn = document.getElementById("demoBtn"), msg = document.getElementById("demoMsg");
-      const stopBtn = document.getElementById("demoStop"), closeBtn = document.getElementById("demoClose");
+      const btn = document.getElementById("demoBtn"), btn2 = document.getElementById("demoStepBtn"), msg = document.getElementById("demoMsg");
+      const stopBtn = document.getElementById("demoStop"), closeBtn = document.getElementById("demoClose"), nextBtn = document.getElementById("demoNext");
       const saved = { drugs: drugs.slice(), drug: leafletInput.value, question: document.getElementById("question").value,
                       search: document.getElementById("historySearch").value, view: currentView() };
       const states = DEMO_STEPS.map(() => ({ state: "pending", detail: "" }));
       let pendingId = null;
-      btn.disabled = true; stopBtn.hidden = false; closeBtn.hidden = true;
-      document.getElementById("demoPanel").hidden = false;
-      msg.textContent = "Running… (real requests to the server)";
+      btn.disabled = true; btn2.disabled = true; stopBtn.hidden = false; closeBtn.hidden = true;
+      document.getElementById("demoPanel").hidden = false; document.body.classList.add("demo-open");
+      document.getElementById("demoTitle").textContent = stepped ? "Demo: step by step" : "Demo walkthrough";
+      msg.textContent = stepped ? "Step by step: click Next (or press →) to run each step." : "Running… (real requests to the server)";
       renderDemoSteps(states);
       const step = async (i, fn) => {
         demoCheckStop();
+        if (stepped) {
+          states[i] = { state: "ready", detail: "" }; renderDemoSteps(states);
+          msg.textContent = "Step " + (i + 1) + " of " + DEMO_STEPS.length + " is ready. Click Next (or press →) to run it.";
+          nextBtn.hidden = false; nextBtn.textContent = "Next ▶ (step " + (i + 1) + ")";
+          await new Promise(r => { demoNextResolve = r; });
+          nextBtn.hidden = true;
+          demoCheckStop();
+        }
         states[i] = { state: "running", detail: "" }; renderDemoSteps(states);
         try {
           const detail = await fn();
           states[i] = { state: "done", detail }; renderDemoSteps(states);
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // so the → key works after typing
         } catch (e) {
           states[i] = { state: "failed", detail: e.message }; renderDemoSteps(states);
           throw e;
         }
-        await demoSleep(DEMO_PAUSE_MS);
+        if (!stepped) await demoSleep(DEMO_PAUSE_MS);
       };
       try {
         await step(0, async () => {
@@ -933,7 +969,7 @@
           if (!document.querySelector("#checkResult details.ix-full")) throw new Error("'View full leaflet section' missing");
           if (!document.getElementById("reviewEvidence").textContent.includes(hx.quote)) throw new Error("quote not shown beside Approve");
           document.querySelector("#checkResult details.ix-full").open = true;
-          await demoSleep(DEMO_PAUSE_MS);
+          if (!stepped) await demoSleep(DEMO_PAUSE_MS);
           return "PENDING_APPROVAL - " + hx.summary + " Quote: “" + hx.quote + "” (" + hx.source + ", fictional)";
         });
         await step(1, async () => {
@@ -962,7 +998,7 @@
           const el = idx >= 0 ? document.querySelector('#history .history-item[data-idx="' + idx + '"]') : null;
           if (!el) throw new Error("HIGH proposal pending review not found in history");
           el.scrollIntoView({ block: "center" }); el.classList.add("demo-focus");
-          await demoSleep(DEMO_PAUSE_MS);
+          await demoSleep(stepped ? 500 : DEMO_PAUSE_MS);
           demoCheckStop();
           el.click();
           for (let t = 0; t < 40 && !(currentView() === "check" && lastCheck?.proposal_id === pendingId); t++) await demoSleep(100);
@@ -979,17 +1015,24 @@
           if (!document.getElementById("approveBtn").disabled) throw new Error("Approve should stay disabled without confirmation");
           await approve();   // forced past the disabled button: the backend must refuse
           if (lastCheck.status !== "PENDING_APPROVAL" || !/Refused/.test(document.getElementById("actionMsg").textContent)) throw new Error("backend did not refuse approval without confirmation");
-          const refusal = document.getElementById("actionMsg").textContent;
-          await demoSleep(DEMO_PAUSE_MS);
-          demoCheckStop();
+          return document.getElementById("actionMsg").textContent;
+        });
+        await step(5, async () => {
+          const nameEl = document.getElementById("approverName"), ackEl = document.getElementById("reviewAck");
+          if (lastCheck?.status !== "PENDING_APPROVAL") throw new Error("HIGH proposal is not pending review");
+          if (!nameEl.value.trim()) { await demoType(nameEl, "Dr. Demo"); }
           ackEl.checked = true; updateReviewControls();
+          await demoSleep(stepped ? 500 : DEMO_PAUSE_MS);
+          demoCheckStop();
           await approve();
           if (lastCheck.status !== "APPROVED" || lastCheck.approved_by !== "Dr. Demo" || !lastCheck.approved_at) throw new Error("expected APPROVED with who and when, got " + lastCheck.status);
-          await demoSleep(DEMO_PAUSE_MS);
+          const when = lastCheck.approved_at;
+          await demoSleep(stepped ? 1200 : DEMO_PAUSE_MS);
+          demoCheckStop();
           await save();
           if (lastCheck.status !== "SAVED") throw new Error("expected SAVED, got " + lastCheck.status);
           nameEl.value = ""; ackEl.checked = false;
-          return refusal + " Then approved by Dr. Demo at " + lastCheck.approved_at + " and saved (SAVED)";
+          return "Approved by Dr. Demo at " + when + ", then saved (SAVED)";
         });
         msg.textContent = "Demo complete. Normal use continues; your earlier entries were restored.";
       } catch (e) {
@@ -998,8 +1041,8 @@
         drugs.length = 0; saved.drugs.forEach(d => drugs.push(d)); renderTags();
         leafletInput.value = saved.drug; document.getElementById("question").value = saved.question;
         document.getElementById("historySearch").value = saved.search; filterHistory();
-        demoRunning = false; demoStopRequested = false;
-        btn.disabled = false; stopBtn.hidden = true; closeBtn.hidden = false;
+        demoRunning = false; demoStopRequested = false; demoNextResolve = null;
+        btn.disabled = false; btn2.disabled = false; stopBtn.hidden = true; closeBtn.hidden = false; nextBtn.hidden = true;
       }
     }
 

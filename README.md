@@ -92,9 +92,55 @@ Aspirin is classed as an NSAID in the dataset, so it is included in the NSAID ru
 - Duplicate drugs refused; same-class warning for 2+ NSAIDs or 2+ anticoagulants
 - History with search; click a history item to restore a proposal
 - CSV export of activity log
-- "Run demo" button (5 steps, real requests): HIGH check -> `PENDING_APPROVAL` with summary, verbatim quote, source and full leaflet section -> MODERATE check -> `OK` (no review needed) -> leaflet question -> history restore of the HIGH proposal -> review gate (approve without confirmation is refused; with approver name + "I have reviewed this" it is `APPROVED` with who/when, then `SAVED`)
-- `python demo_cli.py` (set `LLM_PROVIDER=fake` offline): `check <drugs>` prints status, summary, quote and source; `approve <id> <your name>` shows the HIGH quote/source and asks for the "yes" confirmation; `reject <id> <your name>`; `save <id>`
+- Demo: see [Demo](#demo) below (step-by-step CLI and web UI, both with a presenter-controlled mode)
 - Review gate (FR-09, ADR-0002): only a check with a HIGH interaction is `PENDING_APPROVAL`; Approve needs an approver name and the "I have reviewed this" confirmation, Reject needs a name; who and when are recorded. A check without HIGH is `OK` and can be saved directly.
+
+### Demo
+
+Presenting? Everything runs offline (`LLM_PROVIDER=fake`), on toy data. All leaflet text is **fictional teaching text**, and the UI/CLI say so.
+
+**1. Step-by-step CLI** (you press Enter for the next step)
+
+```
+LLM_PROVIDER=fake python demo_cli.py --demo
+```
+
+Enter = next step, `q` + Enter = quit. Add `--auto` to run all steps without waiting. Each step prints what it shows, the command it runs and a `[OK]` line for the expected result (13 checks in total):
+
+| Step | What it shows |
+|------|---------------|
+| 1 | warfarin + aspirin is HIGH -> `PENDING_APPROVAL` (not blocked) with a one-sentence summary, the verbatim leaflet quote and its source |
+| 2 | "View full leaflet section": the whole section, containing the quote word for word |
+| 3 | Quotes cannot be invented: the same quote with one word changed fails the verbatim check |
+| 4 | Saving before the physician decides is refused |
+| 5 | Approving without a name, or without "I have reviewed this", is refused by the backend |
+| 6 | Name + confirmation -> `APPROVED` (who and when recorded) -> `SAVED` |
+| 7 | Reject a HIGH check (`REJECTED`, who and when); it can then never be saved or approved |
+| 8 | No HIGH interaction (simvastatin + amlodipine) -> `OK`, no review needed, saved directly |
+| 9 | Unknown drug, duplicate drug and more than 10 drugs are refused |
+| 10 | Leaflet question (known drug OK with source, unknown drug refused) |
+
+Sample output (step 1):
+
+```
+ STEP 1/10  A HIGH interaction waits for the physician (it is not blocked)
+  $ check warfarin aspirin
+  Status: PENDING_APPROVAL   (physician review REQUIRED)   ref 3a53500f
+  - HIGH interaction between aspirin and warfarin: bleeding risk.
+      quote  : "Taking warfarin with aspirin: bleeding risk."
+      source : drug://warfarin/leaflet#interactions  [Interactions with other medicines]
+      check  : word for word in the leaflet section = True  (fictional teaching text, not an official leaflet)
+  [OK] status is PENDING_APPROVAL and physician review is required
+```
+
+Free mode: `python demo_cli.py` then `check <drugs>`, `approve <id> <your name>` (shows the HIGH quote/source, asks for "yes"), `reject <id> <your name>`, `save <id>`, `ask <drug> <question>`.
+
+**2. Web UI demo** (start `LLM_PROVIDER=fake python web_server.py`, open http://127.0.0.1:8765, buttons at the bottom of the left sidebar)
+
+- **Step by step**: a panel opens with the 6 steps. Press **Next** (or the **→** key) to run each step; nothing happens until you do. Each step shows a short note on what it demonstrates. **Stop** ends it.
+- **Run demo**: the same 6 steps, automatically, with short pauses.
+
+The steps use the real UI and real server requests: (1) HIGH check -> `PENDING_APPROVAL` with summary, verbatim quote, source and the open "View full leaflet section"; (2) non-HIGH check -> `OK`, saved directly is possible; (3) leaflet question; (4) restore the HIGH check from the Activity Log (still pending); (5) approve without confirmation -> refused; (6) name + "I have reviewed this" -> `APPROVED` with who/when -> `SAVED`. Your own entries are restored when the demo ends.
 
 ### HTTP API (web_server.py)
 
