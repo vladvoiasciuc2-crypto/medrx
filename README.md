@@ -66,20 +66,33 @@ python tests/full_test.py
 
 ### Dataset
 
-12 drugs: ibuprofen, warfarin, paracetamol, aspirin, omeprazole, metformin, amlodipine, simvastatin, ramipril, furosemide, prednisolone, amoxicillin
+32 common medications including:
+- Analgesics: ibuprofen, paracetamol, aspirin, naproxen, diclofenac
+- Anticoagulants: warfarin, rivaroxaban, apixaban
+- Cardiovascular: amlodipine, simvastatin, atorvastatin, ramipril, losartan, bisoprolol, furosemide, digoxin
+- Diabetes: metformin, gliclazide, sitagliptin
+- Antibiotics: amoxicillin, clarithromycin, ciprofloxacin
+- Others: omeprazole, prednisolone, levothyroxine, codeine, tramadol
 
-Interactions:
-- HIGH: ibuprofen+warfarin, aspirin+warfarin
-- MODERATE: ibuprofen+aspirin, simvastatin+amlodipine, metformin+furosemide, ramipril+furosemide
-- LOW: omeprazole+warfarin
+Key interactions:
+- HIGH: NSAIDs + anticoagulants, clarithromycin + statins
+- MODERATE: ibuprofen+aspirin, statins+amlodipine, ACE inhibitors+diuretics
+- LOW: PPIs + warfarin
+
+### Features
+
+- Autocomplete for drug entry
+- History with search
+- CSV export of activity log
 
 ### Integration status
 
 | Component | Status |
 |-----------|--------|
 | MCP tools | Real |
-| Leaflet store | Real (12 drugs) |
+| Leaflet store | Real (32 drugs) |
 | LLM adapter | Real (fake + Gemini) |
 | Approval gate | Real |
 | Web UI | Real |
+| History export | Real |
 | Groq fallback | Stub |
