@@ -11,6 +11,13 @@ Teaching prototype for checking drug-drug interactions (Version D). Not medical 
 - [ADRs](docs/adr/)
 - [Guarded server exercises](docs/guarded-server/)
 
+## Lab 4 - Documents
+
+- [Personas](docs/lab4/personas.md)
+- [Persona -> requirements traceability](docs/lab4/persona-requirements-traceability.md)
+- [AI review of the personas](docs/lab4/ai-review-of-personas.md)
+- [Presentation (first evaluation)](docs/lab4/presentation/MedRx_report_first_evaluation.pptx)
+
 ## Lab 4 – MVP
 
 ### Setup
