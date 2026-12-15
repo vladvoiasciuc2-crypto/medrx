@@ -60,35 +60,87 @@ DRUGS = {
     "tramadol": {"class": "opioid", "notes": "Seizure risk. Serotonin syndrome with some drugs. Avoid alcohol (dangerous). May cause constipation, nausea. Addiction risk. Do not drive."},
 }
 
-INTERACTIONS = {
-    # HIGH - bleeding risk with anticoagulants
-    frozenset({"ibuprofen", "warfarin"}): "HIGH",
-    frozenset({"aspirin", "warfarin"}): "HIGH",
-    frozenset({"naproxen", "warfarin"}): "HIGH",
-    frozenset({"diclofenac", "warfarin"}): "HIGH",
-    frozenset({"ibuprofen", "rivaroxaban"}): "HIGH",
-    frozenset({"aspirin", "rivaroxaban"}): "HIGH",
-    frozenset({"naproxen", "apixaban"}): "HIGH",
-    frozenset({"clarithromycin", "simvastatin"}): "HIGH",
-    frozenset({"clarithromycin", "atorvastatin"}): "HIGH",
+# Single source of truth: (drug_a, drug_b, level, risk). Toy teaching data - NOT medical advice.
+_INTERACTION_DATA = [
+    # HIGH - NSAID/aspirin + anticoagulant: bleeding
+    ("ibuprofen", "warfarin", "HIGH", "bleeding risk"),
+    ("aspirin", "warfarin", "HIGH", "bleeding risk"),
+    ("naproxen", "warfarin", "HIGH", "bleeding risk"),
+    ("diclofenac", "warfarin", "HIGH", "bleeding risk"),
+    ("ibuprofen", "rivaroxaban", "HIGH", "bleeding risk"),
+    ("aspirin", "rivaroxaban", "HIGH", "bleeding risk"),
+    ("naproxen", "rivaroxaban", "HIGH", "bleeding risk"),
+    ("diclofenac", "rivaroxaban", "HIGH", "bleeding risk"),
+    ("naproxen", "apixaban", "HIGH", "bleeding risk"),
+    ("ibuprofen", "apixaban", "HIGH", "bleeding risk"),
+    ("aspirin", "apixaban", "HIGH", "bleeding risk"),
+    ("diclofenac", "apixaban", "HIGH", "bleeding risk"),
+    # HIGH - two anticoagulants
+    ("warfarin", "rivaroxaban", "HIGH", "bleeding risk (double anticoagulation)"),
+    ("warfarin", "apixaban", "HIGH", "bleeding risk (double anticoagulation)"),
+    ("rivaroxaban", "apixaban", "HIGH", "bleeding risk (double anticoagulation)"),
+    # HIGH - macrolide + statin
+    ("clarithromycin", "simvastatin", "HIGH", "myopathy / rhabdomyolysis risk"),
+    ("clarithromycin", "atorvastatin", "HIGH", "myopathy / rhabdomyolysis risk"),
     # MODERATE
-    frozenset({"ibuprofen", "aspirin"}): "MODERATE",
-    frozenset({"simvastatin", "amlodipine"}): "MODERATE",
-    frozenset({"atorvastatin", "amlodipine"}): "MODERATE",
-    frozenset({"metformin", "furosemide"}): "MODERATE",
-    frozenset({"ramipril", "furosemide"}): "MODERATE",
-    frozenset({"ramipril", "spironolactone"}): "MODERATE",
-    frozenset({"losartan", "spironolactone"}): "MODERATE",
-    frozenset({"digoxin", "furosemide"}): "MODERATE",
-    frozenset({"ciprofloxacin", "warfarin"}): "MODERATE",
-    frozenset({"prednisolone", "ibuprofen"}): "MODERATE",
-    frozenset({"gliclazide", "clarithromycin"}): "MODERATE",
+    ("ibuprofen", "aspirin", "MODERATE", "GI bleeding; may reduce aspirin's antiplatelet effect"),
+    ("simvastatin", "amlodipine", "MODERATE", "raised statin levels (myopathy risk)"),
+    ("atorvastatin", "amlodipine", "MODERATE", "raised statin levels (myopathy risk)"),
+    ("metformin", "furosemide", "MODERATE", "altered glucose control"),
+    ("ramipril", "furosemide", "MODERATE", "hypotension"),
+    ("ramipril", "spironolactone", "MODERATE", "hyperkalemia"),
+    ("losartan", "spironolactone", "MODERATE", "hyperkalemia"),
+    ("digoxin", "furosemide", "MODERATE", "hypokalemia raising digoxin toxicity"),
+    ("ciprofloxacin", "warfarin", "MODERATE", "raised INR (bleeding risk)"),
+    ("prednisolone", "ibuprofen", "MODERATE", "GI ulcer / bleeding risk"),
+    ("gliclazide", "clarithromycin", "MODERATE", "hypoglycemia"),
+    # MODERATE - NSAIDs (incl. aspirin, classed NSAID in DRUGS) + ACE inhibitor / ARB / diuretics
+    ("ibuprofen", "ramipril", "MODERATE", "reduced BP control; kidney injury risk"),
+    ("naproxen", "ramipril", "MODERATE", "reduced BP control; kidney injury risk"),
+    ("diclofenac", "ramipril", "MODERATE", "reduced BP control; kidney injury risk"),
+    ("aspirin", "ramipril", "MODERATE", "reduced BP control; kidney injury risk"),
+    ("ibuprofen", "losartan", "MODERATE", "reduced BP control; kidney injury risk"),
+    ("naproxen", "losartan", "MODERATE", "reduced BP control; kidney injury risk"),
+    ("diclofenac", "losartan", "MODERATE", "reduced BP control; kidney injury risk"),
+    ("aspirin", "losartan", "MODERATE", "reduced BP control; kidney injury risk"),
+    ("ibuprofen", "furosemide", "MODERATE", "reduced diuretic effect; kidney injury risk"),
+    ("naproxen", "furosemide", "MODERATE", "reduced diuretic effect; kidney injury risk"),
+    ("diclofenac", "furosemide", "MODERATE", "reduced diuretic effect; kidney injury risk"),
+    ("aspirin", "furosemide", "MODERATE", "reduced diuretic effect; kidney injury risk"),
+    ("ibuprofen", "spironolactone", "MODERATE", "hyperkalemia; kidney injury risk"),
+    ("naproxen", "spironolactone", "MODERATE", "hyperkalemia; kidney injury risk"),
+    ("diclofenac", "spironolactone", "MODERATE", "hyperkalemia; kidney injury risk"),
+    ("aspirin", "spironolactone", "MODERATE", "hyperkalemia; kidney injury risk"),
+    ("clarithromycin", "warfarin", "MODERATE", "raised INR (bleeding risk)"),
+    ("codeine", "tramadol", "MODERATE", "additive sedation / respiratory depression"),
+    ("prednisolone", "warfarin", "MODERATE", "altered INR (bleeding risk)"),
     # LOW
-    frozenset({"omeprazole", "warfarin"}): "LOW",
-    frozenset({"lansoprazole", "warfarin"}): "LOW",
-    frozenset({"levothyroxine", "omeprazole"}): "LOW",
-    frozenset({"bisoprolol", "amlodipine"}): "LOW",
-}
+    ("omeprazole", "warfarin", "LOW", "may slightly raise INR"),
+    ("lansoprazole", "warfarin", "LOW", "may slightly raise INR"),
+    ("levothyroxine", "omeprazole", "LOW", "reduced levothyroxine absorption"),
+    ("bisoprolol", "amlodipine", "LOW", "additive blood-pressure lowering"),
+]
+
+# Backward compatible view: frozenset({a, b}) -> level
+INTERACTIONS = {frozenset({a, b}): level for a, b, level, _ in _INTERACTION_DATA}
+INTERACTION_RISKS = {frozenset({a, b}): risk for a, b, _, risk in _INTERACTION_DATA}
+SAME_CLASS_WARN = ("NSAID", "anticoagulant")   # classes taken from DRUGS[...]["class"]
+
+
+def _check_dataset() -> None:
+    """Fail fast on dataset mistakes: unknown drugs, self-pairs, duplicate pairs, bad levels, empty risk."""
+    seen = set()
+    for a, b, level, risk in _INTERACTION_DATA:
+        pair = frozenset({a, b})
+        assert a in DRUGS and b in DRUGS, f"interaction references unknown drug: {a}+{b}"
+        assert len(pair) == 2, f"self-pair interaction: {a}"
+        assert pair not in seen, f"duplicate interaction pair: {a}+{b}"
+        assert level in ("HIGH", "MODERATE", "LOW"), f"bad level {level} for {a}+{b}"
+        assert risk.strip(), f"missing risk text for {a}+{b}"
+        seen.add(pair)
+
+
+_check_dataset()
 
 # ---- Guardrail limits ---------------------------------------------------------------
 MAX_ATTEMPTS = 3
@@ -180,12 +232,18 @@ def guarded_llm_call(prompt: str) -> str:
     raise LLMUnavailable(f"gave up after {attempt} attempt(s)")
 
 
+def _rule(rule: str, detail: str, outcome: str) -> dict:
+    """One guardrail decision, returned to clients so the UI can show which rule fired."""
+    return {"rule": rule, "detail": detail, "outcome": outcome}
+
+
 @mcp.tool
 def ask_leaflet(drug: str, question: str) -> dict:
     """Answer a question about ONE known drug, using only its leaflet text."""
     name = drug.strip().lower()
     if name not in DRUGS:
-        return {"status": "REFUSED", "reason": f"'{drug}' is not in the leaflet store."}
+        return {"status": "REFUSED", "reason": f"'{drug}' is not in the leaflet store.",
+                "rules": [_rule("unknown_drug", "drug is not in the leaflet store", "REFUSED")]}
     leaflet = f"{name}: {DRUGS[name]['class']}. {DRUGS[name]['notes']}"
     prompt = (f"Answer ONLY from this leaflet text. If the answer is not there, say "
               f"'not found in leaflet'.\nLeaflet: {leaflet}\nQuestion: {question[:500]}")
@@ -193,41 +251,67 @@ def ask_leaflet(drug: str, question: str) -> dict:
         answer = guarded_llm_call(prompt)
     except LLMUnavailable as e:
         log.error("LLM unavailable: %s", e)
-        return {"status": "DEGRADED", "answer": SAFE_FALLBACK}
+        return {"status": "DEGRADED", "answer": SAFE_FALLBACK,
+                "rules": [_rule("llm_unavailable", "LLM unavailable (retries exhausted or circuit open); safe fallback", "DEGRADED")]}
     return {"status": "OK", "answer": answer, "source": f"drug://{name}/leaflet",
-            "disclaimer": "Teaching prototype - not medical advice."}
+            "disclaimer": "Teaching prototype - not medical advice.",
+            "rules": [_rule("leaflet_only", f"answer restricted to the {name} leaflet", "OK")]}
 
 
 @mcp.tool
 def list_drugs() -> dict:
-    """Return the list of known drugs in the dataset."""
-    return {"drugs": list(DRUGS.keys()), "count": len(DRUGS)}
+    """Return the list of known drugs in the dataset (with their class)."""
+    return {"drugs": list(DRUGS.keys()), "count": len(DRUGS),
+            "classes": {name: info["class"] for name, info in DRUGS.items()}}
 
 
 PROPOSALS: dict[str, dict] = {}
+
+
+def _refused(reason: str, rule: str, detail: str) -> dict:
+    return {"status": "REFUSED", "reason": reason, "rules": [_rule(rule, detail, "REFUSED")]}
 
 
 @mcp.tool
 def propose_schedule(drugs: list[str]) -> dict:
     """Create a schedule proposal. Nothing is saved until a human approves it."""
     if len(drugs) == 0 or len(drugs) > MAX_DRUGS_PER_PROPOSAL:
-        return {"status": "REFUSED",
-                "reason": f"a proposal needs 1 to {MAX_DRUGS_PER_PROPOSAL} drugs, got {len(drugs)}"}
+        return _refused(f"a proposal needs 1 to {MAX_DRUGS_PER_PROPOSAL} drugs, got {len(drugs)}",
+                        "drug_count", f"count outside 1..{MAX_DRUGS_PER_PROPOSAL} (got {len(drugs)})")
     names = [d.strip().lower() for d in drugs]
     unknown = [n for n in names if n not in DRUGS]
     if unknown:
-        return {"status": "REFUSED", "reason": f"unknown drug(s): {unknown}"}
-    high = [sorted(pair) for pair, level in INTERACTIONS.items()
-            if level == "HIGH" and pair <= set(names)]
-    moderate = [sorted(pair) for pair, level in INTERACTIONS.items()
-                if level == "MODERATE" and pair <= set(names)]
-    low = [sorted(pair) for pair, level in INTERACTIONS.items()
-           if level == "LOW" and pair <= set(names)]
+        return _refused(f"unknown drug(s): {unknown}", "unknown_drug", f"unknown drug(s): {', '.join(unknown)}")
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        return _refused(f"duplicate drug(s): {duplicates}; list each drug only once", "duplicate_drug",
+                        f"duplicate drug(s): {', '.join(duplicates)}")
+    present = set(names)
+    found = [{"drugs": sorted(pair), "level": level, "risk": INTERACTION_RISKS[pair]}
+             for pair, level in INTERACTIONS.items() if pair <= present]
+    by_level = {lvl: [i["drugs"] for i in found if i["level"] == lvl] for lvl in ("HIGH", "MODERATE", "LOW")}
+    warnings = []
+    for cls in SAME_CLASS_WARN:
+        members = [n for n in names if DRUGS[n]["class"] == cls]
+        if len(members) >= 2:
+            label = "NSAIDs" if cls == "NSAID" else f"{cls}s"
+            warnings.append({"type": "same_class", "class": cls, "drugs": members,
+                             "message": f"{len(members)} {label} combined: {', '.join(members)}"})
+    rules = [_rule("high_interaction", f"HIGH: {' + '.join(i['drugs'])} ({i['risk']})", "BLOCKED")
+             for i in found if i["level"] == "HIGH"]
+    if not rules:
+        other = len(by_level["MODERATE"]) + len(by_level["LOW"])
+        detail = "no HIGH interaction; human approval required"
+        if other:
+            detail += f" ({other} MODERATE/LOW interaction(s) to review)"
+        rules.append(_rule("no_high_interaction", detail, "PENDING_APPROVAL"))
+    rules += [_rule("same_class_warning", w["message"], "WARNING") for w in warnings]
     pid = uuid.uuid4().hex[:8]
-    status = "BLOCKED" if high else "PENDING_APPROVAL"
+    status = "BLOCKED" if by_level["HIGH"] else "PENDING_APPROVAL"
     PROPOSALS[pid] = {"drugs": names, "status": status,
-                      "high_interactions": high, "moderate_interactions": moderate,
-                      "low_interactions": low}
+                      "high_interactions": by_level["HIGH"], "moderate_interactions": by_level["MODERATE"],
+                      "low_interactions": by_level["LOW"], "interactions": found,
+                      "warnings": warnings, "rules": rules}
     return {"proposal_id": pid, **PROPOSALS[pid]}
 
 
@@ -236,32 +320,32 @@ def get_proposal(proposal_id: str) -> dict:
     """Read-only: return the current state of a proposal (used by the UI to restore it from history)."""
     p = PROPOSALS.get(proposal_id)
     if p is None:
-        return {"status": "REFUSED", "reason": "no such proposal"}
+        return _refused("no such proposal", "no_such_proposal", "no proposal with this id")
+    return {"proposal_id": proposal_id, **p}
+
+
+def _decide(proposal_id: str, approver: str, new_status: str, by_key: str, verb: str) -> dict:
+    p = PROPOSALS.get(proposal_id)
+    if p is None:
+        return _refused("no such proposal", "no_such_proposal", "no proposal with this id")
+    if p["status"] != "PENDING_APPROVAL":
+        return _refused(f"proposal is {p['status']}", "not_pending",
+                        f"only PENDING_APPROVAL proposals can be {verb} (this one is {p['status']})")
+    p.update({"status": new_status, by_key: approver})
+    p["rules"] = p["rules"] + [_rule("human_decision", f"{verb} by {approver}", new_status)]
     return {"proposal_id": proposal_id, **p}
 
 
 @mcp.tool
 def approve_proposal(proposal_id: str, approver: str) -> dict:
     """HUMAN step: approve a pending proposal."""
-    p = PROPOSALS.get(proposal_id)
-    if p is None:
-        return {"status": "REFUSED", "reason": "no such proposal"}
-    if p["status"] != "PENDING_APPROVAL":
-        return {"status": "REFUSED", "reason": f"proposal is {p['status']}"}
-    p.update(status="APPROVED", approved_by=approver)
-    return {"proposal_id": proposal_id, **p}
+    return _decide(proposal_id, approver, "APPROVED", "approved_by", "approved")
 
 
 @mcp.tool
 def reject_proposal(proposal_id: str, approver: str) -> dict:
     """HUMAN step: reject a pending proposal."""
-    p = PROPOSALS.get(proposal_id)
-    if p is None:
-        return {"status": "REFUSED", "reason": "no such proposal"}
-    if p["status"] != "PENDING_APPROVAL":
-        return {"status": "REFUSED", "reason": f"proposal is {p['status']}"}
-    p.update(status="REJECTED", rejected_by=approver)
-    return {"proposal_id": proposal_id, **p}
+    return _decide(proposal_id, approver, "REJECTED", "rejected_by", "rejected")
 
 
 @mcp.tool
@@ -269,8 +353,11 @@ def save_schedule(proposal_id: str) -> dict:
     """Persist a schedule - allowed ONLY after approval."""
     p = PROPOSALS.get(proposal_id)
     if p is None or p["status"] != "APPROVED":
-        return {"status": "REFUSED", "reason": "approval required before saving"}
+        current = "no such proposal" if p is None else f"status is {p['status']}"
+        return _refused("approval required before saving", "approval_required",
+                        f"approval required before saving ({current})")
     p["status"] = "SAVED"
+    p["rules"] = p["rules"] + [_rule("saved_after_approval", f"saved after approval by {p.get('approved_by', '?')}", "SAVED")]
     return {"proposal_id": proposal_id, **p}
 
 

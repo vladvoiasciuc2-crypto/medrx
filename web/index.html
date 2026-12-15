@@ -236,6 +236,36 @@
     .history-controls input {
       flex: 1;
     }
+    .ix .risk { opacity: 0.85; font-style: italic; }
+    .ix.warnc { background: var(--warn-bg); color: var(--warn); border-left: 3px solid var(--warn); }
+    .guardrails { margin-top: 8px; padding: 6px 8px; border: 1px dashed var(--border); border-radius: 3px; background: #fff; }
+    .gr-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); margin-bottom: 3px; }
+    .gr-item { font-size: 11px; padding: 1px 0; color: var(--text); }
+    .gr-item b { font-weight: 600; }
+    .gr-item.gr-blocked b, .gr-item.gr-refused b { color: var(--bad); }
+    .gr-item.gr-pending_approval b, .gr-item.gr-warning b, .gr-item.gr-degraded b { color: var(--warn); }
+    .gr-item.gr-approved b, .gr-item.gr-saved b, .gr-item.gr-ok b { color: var(--ok); }
+    .demo-wrap { padding: 12px 16px; border-top: 1px solid #2a4a4a; margin-top: 8px; }
+    .demo-btn { width: 100%; }
+    .demo-panel {
+      position: fixed; right: 16px; bottom: 16px; width: 330px; z-index: 200;
+      background: #fff; border: 1px solid var(--border); border-radius: 4px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15); font-size: 12px;
+    }
+    .demo-panel[hidden] { display: none; }
+    .demo-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f8f9fa; border-bottom: 1px solid var(--border); font-weight: 600; }
+    .demo-steps { list-style: none; padding: 8px 10px; }
+    .demo-step { padding: 4px 0 4px 20px; position: relative; color: var(--muted); }
+    .demo-step::before { content: "○"; position: absolute; left: 0; }
+    .demo-step.running { color: var(--text); font-weight: 600; }
+    .demo-step.running::before { content: "▶"; color: var(--accent); }
+    .demo-step.done { color: var(--ok); }
+    .demo-step.done::before { content: "✓"; }
+    .demo-step.failed { color: var(--bad); }
+    .demo-step.failed::before { content: "✗"; }
+    .demo-step .demo-detail { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+    .demo-msg { padding: 0 10px 10px; color: var(--muted); font-size: 11px; }
+    .history-item.demo-focus { outline: 2px solid var(--accent); }
   </style>
 </head>
 <body>
@@ -251,6 +281,7 @@
       <div class="nav-item active" data-view="check" onclick="showView('check')">Interaction Check</div>
       <div class="nav-item" data-view="leaflet" onclick="showView('leaflet')">Leaflet Lookup</div>
       <div class="nav-item" data-view="history" onclick="showView('history')">History</div>
+      <div class="demo-wrap"><button id="demoBtn" class="demo-btn small" onclick="runDemo()">▶ Run demo</button></div>
     </aside>
     <main class="main">
       <div id="view-check" class="view active">
@@ -265,6 +296,7 @@
             </div>
             <div id="drugTags" class="tags"></div>
             <div id="drugCount" class="count">0 / 10</div>
+            <div id="drugSource" class="meta" style="margin:-4px 0 8px"></div>
             <button id="checkBtn" onclick="check()" style="margin-top:4px">Review Prescription</button>
             <div id="checkResult" class="result"><span class="meta">Add medications and click Review</span></div>
             <div id="actions" class="actions">
@@ -314,8 +346,24 @@
     </main>
   </div>
 
+  <div id="demoPanel" class="demo-panel" hidden>
+    <div class="demo-head">
+      <span>Demo walkthrough</span>
+      <span>
+        <button id="demoStop" class="small outline" onclick="stopDemo()" hidden>Stop</button>
+        <button id="demoClose" class="small outline" onclick="closeDemo()">Close</button>
+      </span>
+    </div>
+    <ol id="demoSteps" class="demo-steps"></ol>
+    <div id="demoMsg" class="demo-msg"></div>
+  </div>
+
   <script>
-    const AVAILABLE_DRUGS = ["ibuprofen", "paracetamol", "aspirin", "naproxen", "diclofenac", "warfarin", "rivaroxaban", "apixaban", "omeprazole", "lansoprazole", "ranitidine", "metformin", "gliclazide", "sitagliptin", "amlodipine", "simvastatin", "atorvastatin", "ramipril", "losartan", "bisoprolol", "furosemide", "spironolactone", "digoxin", "prednisolone", "dexamethasone", "amoxicillin", "clarithromycin", "ciprofloxacin", "levothyroxine", "alendronate", "codeine", "tramadol"];
+    // Built-in fallback only; the live list is loaded from GET /drugs on startup.
+    const FALLBACK_DRUGS = ["ibuprofen", "paracetamol", "aspirin", "naproxen", "diclofenac", "warfarin", "rivaroxaban", "apixaban", "omeprazole", "lansoprazole", "ranitidine", "metformin", "gliclazide", "sitagliptin", "amlodipine", "simvastatin", "atorvastatin", "ramipril", "losartan", "bisoprolol", "furosemide", "spironolactone", "digoxin", "prednisolone", "dexamethasone", "amoxicillin", "clarithromycin", "ciprofloxacin", "levothyroxine", "alendronate", "codeine", "tramadol"];
+    let AVAILABLE_DRUGS = FALLBACK_DRUGS.slice();
+    let drugListSource = "built-in";
+    let lastCheck = null, lastAsk = null;
     let lastId = null;
     const history = [];
     const drugs = [];
@@ -497,7 +545,7 @@
       const m = {
         OK:["ok","OK"], APPROVED:["ok","Approved"], SAVED:["ok","Saved"],
         PENDING_APPROVAL:["pending","Pending Review"], BLOCKED:["blocked","Blocked"],
-        REFUSED:["refused","Refused"], REJECTED:["refused","Rejected"], DEGRADED:["pending","Degraded"]
+        REFUSED:["refused","Refused"], REJECTED:["refused","Rejected"], DEGRADED:["pending","Degraded"], ERROR:["refused","Error"]
       };
       const [c,l] = m[s]||["",s];
       return c ? `<span class="status ${c}">${escapeHtml(l)}</span>` : "";
@@ -530,7 +578,8 @@
       return {
         proposal_id: d.proposal_id, drugs: d.drugs || [], status: d.status,
         high_interactions: d.high_interactions || [], moderate_interactions: d.moderate_interactions || [],
-        low_interactions: d.low_interactions || []
+        low_interactions: d.low_interactions || [], interactions: d.interactions || null,
+        warnings: d.warnings || [], rules: d.rules || []
       };
     }
 
@@ -603,18 +652,17 @@
     }
 
     function renderCheck(d, opts = {}) {
+      lastCheck = d;
       const el = document.getElementById("checkResult");
       let h = statusHtml(d.status);
       if (d.drugs?.length) h += `<div class="meta">Drugs: ${d.drugs.map(escapeHtml).join(", ")}</div>`;
-      if (d.high_interactions?.length)
-        h += `<div class="ix high">HIGH: ${d.high_interactions.map(p=>p.map(escapeHtml).join(" + ")).join(", ")}</div>`;
-      if (d.moderate_interactions?.length)
-        h += `<div class="ix mod">MODERATE: ${d.moderate_interactions.map(p=>p.map(escapeHtml).join(" + ")).join(", ")}</div>`;
-      if (d.low_interactions?.length)
-        h += `<div class="ix low">LOW: ${d.low_interactions.map(p=>p.map(escapeHtml).join(" + ")).join(", ")}</div>`;
+      h += interactionsHtml(d);
+      h += warningsHtml(d);
       if (d.reason) h += `<div>${escapeHtml(d.reason)}</div>`;
+      if (d.error) h += `<div>${escapeHtml(d.error)}</div>`;
       if (d.proposal_id) h += `<div class="meta">Ref: ${escapeHtml(d.proposal_id)}</div>`;
       if (opts.note) h += `<div class="meta">${escapeHtml(opts.note)}</div>`;
+      h += guardrailsHtml(d.rules);
       el.innerHTML = h || "<span class='meta'>—</span>";
       lastId = opts.noActions ? null : (d.proposal_id || null);
       updateActions(opts.noActions ? null : d.status);
@@ -622,12 +670,15 @@
     }
 
     function renderAsk(d) {
+      lastAsk = d;
       const el = document.getElementById("askResult");
       let h = statusHtml(d.status);
       if (d.answer) h += `<div style="margin-top:4px">${escapeHtml(d.answer)}</div>`;
       if (d.reason) h += `<div>${escapeHtml(d.reason)}</div>`;
       if (d.source) h += `<div class="meta">Source: ${escapeHtml(d.source)}</div>`;
       if (d.disclaimer) h += `<div class="meta">${escapeHtml(d.disclaimer)}</div>`;
+      if (d.error) h += `<div>${escapeHtml(d.error)}</div>`;
+      h += guardrailsHtml(d.rules);
       el.innerHTML = h || "<span class='meta'>—</span>";
       if (d.status) addHistory(`Leaflet: ${d.status}`);
     }
@@ -673,6 +724,169 @@
       const r = await fetch(API+"/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({proposal_id:lastId})}).then(r=>r.json());
       renderCheck(r);
     }
+
+    // ---- Interaction / warning / guardrail rendering (all dynamic text escaped) ----
+    function interactionsHtml(d) {
+      const levels = [["HIGH", "high"], ["MODERATE", "mod"], ["LOW", "low"]];
+      let list = Array.isArray(d.interactions) ? d.interactions : null;
+      if (!list) {  // older responses without risk text
+        list = [];
+        for (const [lvl] of levels) for (const p of (d[lvl.toLowerCase() + "_interactions"] || [])) list.push({ drugs: p, level: lvl, risk: "" });
+      }
+      return levels.map(([lvl, cls]) => {
+        const items = list.filter(i => i.level === lvl);
+        if (!items.length) return "";
+        const parts = items.map(i => escapeHtml((i.drugs || []).join(" + ")) + (i.risk ? ` <span class="risk">(${escapeHtml(i.risk)})</span>` : ""));
+        return `<div class="ix ${cls}">${lvl}: ${parts.join(", ")}</div>`;
+      }).join("");
+    }
+
+    function warningsHtml(d) {
+      if (!Array.isArray(d.warnings)) return "";
+      return d.warnings.map(w => `<div class="ix warnc">⚠ ${w.type === "same_class" ? "Same-class warning" : "Warning"}: ${escapeHtml(w.message)}</div>`).join("");
+    }
+
+    function guardrailsHtml(rules) {
+      if (!Array.isArray(rules) || !rules.length) return "";
+      return `<div class="guardrails"><div class="gr-title">Guardrails applied</div>` +
+        rules.map(r => `<div class="gr-item gr-${escapeHtml(String(r.outcome || "").toLowerCase())}" data-rule="${escapeHtml(r.rule)}">${escapeHtml(r.detail)} → <b>${escapeHtml(r.outcome)}</b></div>`).join("") +
+        `</div>`;
+    }
+
+    // ---- Drug list from the server (falls back to the built-in list) ----
+    async function loadDrugList() {
+      const el = document.getElementById("drugSource");
+      try {
+        const r = await fetch(API + "/drugs");
+        const j = await r.json();
+        if (!r.ok || !Array.isArray(j.drugs) || !j.drugs.length) throw new Error("bad /drugs response");
+        AVAILABLE_DRUGS = j.drugs.map(d => String(d).trim().toLowerCase());
+        drugListSource = "server";
+        if (el) el.textContent = AVAILABLE_DRUGS.length + " medications loaded from server";
+      } catch (e) {
+        AVAILABLE_DRUGS = FALLBACK_DRUGS.slice();
+        drugListSource = "built-in";
+        if (el) el.textContent = "Server drug list unavailable - using built-in list (" + AVAILABLE_DRUGS.length + ")";
+      }
+    }
+
+    // ---- Demo walkthrough: drives the real UI and real server requests ----
+    const DEMO_STEPS = [
+      "HIGH interaction: warfarin + aspirin → BLOCKED",
+      "MODERATE interaction: simvastatin + amlodipine → PENDING_APPROVAL",
+      "Leaflet question: metformin and alcohol",
+      "History restore: reopen the pending proposal"
+    ];
+    const DEMO_TYPE_MS = 45, DEMO_PAUSE_MS = 900;
+    let demoRunning = false, demoStopRequested = false;
+
+    function demoSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+    function demoCheckStop() { if (demoStopRequested) throw new Error("stopped by user"); }
+    function currentView() { const v = document.querySelector(".view.active"); return v ? v.id.replace("view-", "") : "check"; }
+
+    function renderDemoSteps(states) {
+      document.getElementById("demoSteps").innerHTML = DEMO_STEPS.map((s, i) => {
+        const st = states[i] || { state: "pending", detail: "" };
+        return `<li class="demo-step ${st.state}" data-step="${i}">${escapeHtml(s)}${st.detail ? `<span class="demo-detail">${escapeHtml(st.detail)}</span>` : ""}</li>`;
+      }).join("");
+    }
+
+    async function demoType(el, text) {
+      el.focus();
+      el.value = "";
+      for (const ch of text) {
+        demoCheckStop();
+        el.value += ch;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        await demoSleep(DEMO_TYPE_MS);
+      }
+    }
+
+    function stopDemo() { if (demoRunning) demoStopRequested = true; }
+    function closeDemo() { if (!demoRunning) document.getElementById("demoPanel").hidden = true; }
+
+    async function runDemo() {
+      if (demoRunning) return;
+      demoRunning = true;
+      demoStopRequested = false;
+      const btn = document.getElementById("demoBtn"), msg = document.getElementById("demoMsg");
+      const stopBtn = document.getElementById("demoStop"), closeBtn = document.getElementById("demoClose");
+      const saved = { drugs: drugs.slice(), drug: leafletInput.value, question: document.getElementById("question").value,
+                      search: document.getElementById("historySearch").value, view: currentView() };
+      const states = DEMO_STEPS.map(() => ({ state: "pending", detail: "" }));
+      let pendingId = null;
+      btn.disabled = true; stopBtn.hidden = false; closeBtn.hidden = true;
+      document.getElementById("demoPanel").hidden = false;
+      msg.textContent = "Running… (real requests to the server)";
+      renderDemoSteps(states);
+      const step = async (i, fn) => {
+        demoCheckStop();
+        states[i] = { state: "running", detail: "" }; renderDemoSteps(states);
+        try {
+          const detail = await fn();
+          states[i] = { state: "done", detail }; renderDemoSteps(states);
+        } catch (e) {
+          states[i] = { state: "failed", detail: e.message }; renderDemoSteps(states);
+          throw e;
+        }
+        await demoSleep(DEMO_PAUSE_MS);
+      };
+      try {
+        await step(0, async () => {
+          showView("check"); clearDrugs();
+          for (const d of ["warfarin", "aspirin"]) { await demoType(input, d); addDrug(); await demoSleep(250); }
+          demoCheckStop();
+          await check();
+          if (lastCheck?.status !== "BLOCKED") throw new Error("expected BLOCKED, got " + (lastCheck?.status || "no response"));
+          return "BLOCKED - " + (lastCheck.rules || []).filter(r => r.outcome === "BLOCKED").map(r => r.detail).join("; ");
+        });
+        await step(1, async () => {
+          showView("check"); clearDrugs();
+          for (const d of ["simvastatin", "amlodipine"]) { await demoType(input, d); addDrug(); await demoSleep(250); }
+          demoCheckStop();
+          await check();
+          if (lastCheck?.status !== "PENDING_APPROVAL") throw new Error("expected PENDING_APPROVAL, got " + (lastCheck?.status || "no response"));
+          pendingId = lastCheck.proposal_id;
+          const mod = (lastCheck.interactions || []).filter(i => i.level === "MODERATE").map(i => i.drugs.join(" + ") + " (" + i.risk + ")");
+          return "PENDING_APPROVAL - MODERATE: " + (mod.join(", ") || "none");
+        });
+        await step(2, async () => {
+          showView("leaflet");
+          await demoType(leafletInput, "metformin");
+          leafletSuggestionsEl.classList.remove("show");
+          await demoType(document.getElementById("question"), "Can I drink alcohol?");
+          demoCheckStop();
+          await ask();
+          if (!lastAsk || !["OK", "DEGRADED"].includes(lastAsk.status)) throw new Error("leaflet answer failed: " + (lastAsk?.status || "no response"));
+          return lastAsk.status + (lastAsk.source ? " - source " + lastAsk.source : "");
+        });
+        await step(3, async () => {
+          showView("history");
+          document.getElementById("historySearch").value = ""; filterHistory();
+          const idx = history.findIndex(h => h.proposal?.proposal_id === pendingId);
+          const el = idx >= 0 ? document.querySelector('#history .history-item[data-idx="' + idx + '"]') : null;
+          if (!el) throw new Error("pending proposal not found in history");
+          el.scrollIntoView({ block: "center" }); el.classList.add("demo-focus");
+          await demoSleep(DEMO_PAUSE_MS);
+          demoCheckStop();
+          el.click();
+          for (let t = 0; t < 40 && !(currentView() === "check" && lastCheck?.proposal_id === pendingId); t++) await demoSleep(100);
+          if (lastCheck?.proposal_id !== pendingId) throw new Error("restore did not complete");
+          return "Restored " + pendingId + " (" + lastCheck.status + ") - Approve/Reject available";
+        });
+        msg.textContent = "Demo complete. Normal use continues; your earlier entries were restored.";
+      } catch (e) {
+        msg.textContent = demoStopRequested ? "Demo stopped." : "Demo failed: " + e.message;
+      } finally {
+        drugs.length = 0; saved.drugs.forEach(d => drugs.push(d)); renderTags();
+        leafletInput.value = saved.drug; document.getElementById("question").value = saved.question;
+        document.getElementById("historySearch").value = saved.search; filterHistory();
+        demoRunning = false; demoStopRequested = false;
+        btn.disabled = false; stopBtn.hidden = true; closeBtn.hidden = false;
+      }
+    }
+
+    loadDrugList();
   </script>
 </body>
 </html>
