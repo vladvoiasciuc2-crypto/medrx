@@ -92,7 +92,8 @@ Aspirin is classed as an NSAID in the dataset, so it is included in the NSAID ru
 - Duplicate drugs refused; same-class warning for 2+ NSAIDs or 2+ anticoagulants
 - History with search; click a history item to restore a proposal
 - CSV export of activity log
-- "Run demo" button: walks through HIGH pending physician review -> MODERATE OK (no review needed) -> leaflet question -> history restore of the HIGH proposal
+- "Run demo" button (5 steps, real requests): HIGH check -> `PENDING_APPROVAL` with summary, verbatim quote, source and full leaflet section -> MODERATE check -> `OK` (no review needed) -> leaflet question -> history restore of the HIGH proposal -> review gate (approve without confirmation is refused; with approver name + "I have reviewed this" it is `APPROVED` with who/when, then `SAVED`)
+- `python demo_cli.py` (set `LLM_PROVIDER=fake` offline): `check <drugs>` prints status, summary, quote and source; `approve <id> <your name>` shows the HIGH quote/source and asks for the "yes" confirmation; `reject <id> <your name>`; `save <id>`
 - Review gate (FR-09, ADR-0002): only a check with a HIGH interaction is `PENDING_APPROVAL`; Approve needs an approver name and the "I have reviewed this" confirmation, Reject needs a name; who and when are recorded. A check without HIGH is `OK` and can be saved directly.
 
 ### HTTP API (web_server.py)

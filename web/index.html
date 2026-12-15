@@ -862,7 +862,8 @@
       "HIGH interaction: warfarin + aspirin → PENDING_APPROVAL (physician review)",
       "MODERATE interaction: simvastatin + amlodipine → OK (no review needed)",
       "Leaflet question: metformin and alcohol",
-      "History restore: reopen the HIGH proposal pending review"
+      "History restore: reopen the HIGH proposal pending review",
+      "Review gate: approve needs a name + 'I have reviewed this' → APPROVED → SAVED"
     ];
     const DEMO_TYPE_MS = 45, DEMO_PAUSE_MS = 900;
     let demoRunning = false, demoStopRequested = false;
@@ -927,7 +928,13 @@
           if (lastCheck?.status !== "PENDING_APPROVAL") throw new Error("expected PENDING_APPROVAL, got " + (lastCheck?.status || "no response"));
           if (!document.getElementById("reviewBox").classList.contains("show")) throw new Error("review panel not shown");
           pendingId = lastCheck.proposal_id;
-          return "PENDING_APPROVAL - " + (lastCheck.rules || []).filter(r => r.rule === "high_interaction").map(r => r.detail).join("; ");
+          const hx = (lastCheck.interactions || [])[0];
+          if (!hx || !hx.summary || !hx.quote || !hx.quote_verified || !hx.source) throw new Error("summary / verbatim quote / source missing");
+          if (!document.querySelector("#checkResult details.ix-full")) throw new Error("'View full leaflet section' missing");
+          if (!document.getElementById("reviewEvidence").textContent.includes(hx.quote)) throw new Error("quote not shown beside Approve");
+          document.querySelector("#checkResult details.ix-full").open = true;
+          await demoSleep(DEMO_PAUSE_MS);
+          return "PENDING_APPROVAL - " + hx.summary + " Quote: “" + hx.quote + "” (" + hx.source + ", fictional)";
         });
         await step(1, async () => {
           showView("check"); clearDrugs();
@@ -962,6 +969,27 @@
           if (lastCheck?.proposal_id !== pendingId) throw new Error("restore did not complete");
           if (lastCheck.status !== "PENDING_APPROVAL" || document.getElementById("approveBtn").style.display === "none") throw new Error("restored proposal is not pending review");
           return "Restored " + pendingId + " (" + lastCheck.status + ") - Approve/Reject available";
+        });
+        await step(4, async () => {
+          const nameEl = document.getElementById("approverName"), ackEl = document.getElementById("reviewAck");
+          if (lastCheck?.proposal_id !== pendingId || lastCheck.status !== "PENDING_APPROVAL") throw new Error("HIGH proposal is not pending review");
+          nameEl.value = ""; ackEl.checked = false; updateReviewControls();
+          if (!document.getElementById("approveBtn").disabled) throw new Error("Approve should be disabled without name and confirmation");
+          await demoType(nameEl, "Dr. Demo"); updateReviewControls();
+          if (!document.getElementById("approveBtn").disabled) throw new Error("Approve should stay disabled without confirmation");
+          await approve();   // forced past the disabled button: the backend must refuse
+          if (lastCheck.status !== "PENDING_APPROVAL" || !/Refused/.test(document.getElementById("actionMsg").textContent)) throw new Error("backend did not refuse approval without confirmation");
+          const refusal = document.getElementById("actionMsg").textContent;
+          await demoSleep(DEMO_PAUSE_MS);
+          demoCheckStop();
+          ackEl.checked = true; updateReviewControls();
+          await approve();
+          if (lastCheck.status !== "APPROVED" || lastCheck.approved_by !== "Dr. Demo" || !lastCheck.approved_at) throw new Error("expected APPROVED with who and when, got " + lastCheck.status);
+          await demoSleep(DEMO_PAUSE_MS);
+          await save();
+          if (lastCheck.status !== "SAVED") throw new Error("expected SAVED, got " + lastCheck.status);
+          nameEl.value = ""; ackEl.checked = false;
+          return refusal + " Then approved by Dr. Demo at " + lastCheck.approved_at + " and saved (SAVED)";
         });
         msg.textContent = "Demo complete. Normal use continues; your earlier entries were restored.";
       } catch (e) {
