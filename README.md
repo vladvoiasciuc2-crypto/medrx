@@ -16,7 +16,6 @@ Teaching prototype for checking drug-drug interactions (Version D). Not medical 
 - [Personas](docs/lab4/personas.md)
 - [Persona -> requirements traceability](docs/lab4/persona-requirements-traceability.md)
 - [AI review of the personas](docs/lab4/ai-review-of-personas.md)
-- [Presentation (first evaluation)](docs/lab4/presentation/MedRx_report_first_evaluation.pptx)
 
 ## Lab 4 – MVP
 
