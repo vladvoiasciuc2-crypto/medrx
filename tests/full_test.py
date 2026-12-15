@@ -139,6 +139,35 @@ async def main() -> None:
         check("ibuprofen+naproxen -> OK + NSAID warning",
               r["status"] == "OK" and any(w["class"] == "NSAID" for w in r.get("warnings", [])))
 
+        # 20. FR-03 / NFR-02: every interaction carries a stored leaflet quote, section and source, word for word
+        r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "aspirin", "ramipril"]})).data
+        ix = r.get("interactions", [])
+        check("interactions carry quote + section + source",
+              len(ix) == 2 and all(i.get("quote") and i.get("section") and i.get("source", "").startswith("drug://") for i in ix), str(ix)[:300])
+        check("each quote appears word for word in its leaflet section",
+              all(i["quote_verified"] is True and i["quote"] in i["section_text"] for i in ix))
+        check("quotes and sections are labelled fictional", all(i.get("fictional") is True and i.get("fictional_notice") for i in ix))
+
+    # 21. A quote altered by one word fails the verbatim check, and the startup dataset check rejects it
+    import guarded_server as gs
+    a, b, level, risk, leaflet_drug, quote = gs._INTERACTION_DATA[0]
+    altered = quote.replace("bleeding", "bruising", 1)
+    check("altered quote (one word) is not verbatim",
+          altered != quote and not gs.quote_is_verbatim(altered, gs.leaflet_section(leaflet_drug)))
+    original = gs._INTERACTION_DATA[0]
+    gs._INTERACTION_DATA[0] = (a, b, level, risk, leaflet_drug, altered)
+    try:
+        gs._check_dataset()
+        rejected = False
+    except AssertionError:
+        rejected = True
+    finally:
+        gs._INTERACTION_DATA[0] = original
+    check("startup dataset check rejects an altered quote", rejected)
+    check("every stored quote passes the startup check", gs._check_dataset() is None)
+    check("every interaction pair has a verbatim quote",
+          all(gs.quote_is_verbatim(q, gs.leaflet_section(d)) for _, _, _, _, d, q in gs._INTERACTION_DATA))
+
     print(f"\n=== {passed} passed, {failed} failed ===")
     if failed:
         sys.exit(1)

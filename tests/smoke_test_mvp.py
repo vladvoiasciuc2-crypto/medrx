@@ -30,6 +30,9 @@ async def main() -> None:
         # HIGH interaction -> PENDING_APPROVAL (physician review, FR-09); cannot save without approval
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "ibuprofen"]})).data
         check("HIGH interaction -> PENDING_APPROVAL", r["status"] == "PENDING_APPROVAL")
+        hx = r["interactions"][0]
+        check("HIGH interaction carries a verbatim leaflet quote + source",
+              hx["quote_verified"] and hx["quote"] in hx["section_text"] and hx["source"])
         hid = r["proposal_id"]
         saved = (await client.call_tool("save_schedule", {"proposal_id": hid})).data
         check("cannot save HIGH without approval", saved["status"] == "REFUSED")

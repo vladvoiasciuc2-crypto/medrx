@@ -247,6 +247,9 @@
       flex: 1;
     }
     .ix .risk { opacity: 0.85; font-style: italic; }
+    .ix-quote { margin-top: 3px; padding-left: 6px; border-left: 2px solid currentColor; color: var(--text); }
+    .ix-src { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .ix-src .fict { color: var(--warn); font-weight: 600; }
     .ix.warnc { background: var(--warn-bg); color: var(--warn); border-left: 3px solid var(--warn); }
     .guardrails { margin-top: 8px; padding: 6px 8px; border: 1px dashed var(--border); border-radius: 3px; background: #fff; }
     .gr-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); margin-bottom: 3px; }
@@ -690,7 +693,7 @@
     // Evidence shown beside Approve: every HIGH interaction (with leaflet quote and source when available).
     function reviewEvidenceHtml(d) {
       const high = (Array.isArray(d.interactions) ? d.interactions : []).filter(i => i.level === "HIGH");
-      return high.map(i => `<div class="ix high">HIGH: ${escapeHtml((i.drugs || []).join(" + "))}${i.risk ? ` <span class="risk">(${escapeHtml(i.risk)})</span>` : ""}</div>`).join("");
+      return high.map(i => `<div class="ix high">HIGH: ${escapeHtml((i.drugs || []).join(" + "))}${i.risk ? ` <span class="risk">(${escapeHtml(i.risk)})</span>` : ""}${quoteHtml(i)}</div>`).join("");
     }
 
     function decisionHtml(d) {
@@ -791,6 +794,14 @@
     }
 
     // ---- Interaction / warning / guardrail rendering (all dynamic text escaped) ----
+    // FR-03 / NFR-02: the leaflet quote is stored in the dataset (never written by the model) and checked word for word.
+    function quoteHtml(i) {
+      if (!i.quote) return "";
+      return `<div class="ix-quote">“${escapeHtml(i.quote)}”</div>` +
+        `<div class="ix-src">Source: ${escapeHtml(i.source)} · ${escapeHtml(i.section)}${i.quote_verified ? " · verbatim ✓" : ""}` +
+        `${i.fictional ? ' · <span class="fict">fictional teaching text, not an official leaflet</span>' : ""}</div>`;
+    }
+
     function interactionsHtml(d) {
       const levels = [["HIGH", "high"], ["MODERATE", "mod"], ["LOW", "low"]];
       let list = Array.isArray(d.interactions) ? d.interactions : null;
@@ -798,12 +809,9 @@
         list = [];
         for (const [lvl] of levels) for (const p of (d[lvl.toLowerCase() + "_interactions"] || [])) list.push({ drugs: p, level: lvl, risk: "" });
       }
-      return levels.map(([lvl, cls]) => {
-        const items = list.filter(i => i.level === lvl);
-        if (!items.length) return "";
-        const parts = items.map(i => escapeHtml((i.drugs || []).join(" + ")) + (i.risk ? ` <span class="risk">(${escapeHtml(i.risk)})</span>` : ""));
-        return `<div class="ix ${cls}">${lvl}: ${parts.join(", ")}</div>`;
-      }).join("");
+      return levels.map(([lvl, cls]) => list.filter(i => i.level === lvl).map(i =>
+        `<div class="ix ${cls}">${lvl}: ${escapeHtml((i.drugs || []).join(" + "))}${i.risk ? ` <span class="risk">(${escapeHtml(i.risk)})</span>` : ""}${quoteHtml(i)}</div>`
+      ).join("")).join("");
     }
 
     function warningsHtml(d) {
