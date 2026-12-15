@@ -42,36 +42,62 @@ async def main() -> None:
         r = (await client.call_tool("ask_leaflet", {"drug": "warfarin", "question": "What is it for?"})).data
         check("known drug -> OK", r["status"] == "OK" and "source" in r)
 
-        # 4. HIGH interaction -> BLOCKED
+        # 4. HIGH interaction -> PENDING_APPROVAL (physician review, FR-09; no BLOCKED in the doctor version)
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "ibuprofen"]})).data
-        check("warfarin+ibuprofen -> BLOCKED", r["status"] == "BLOCKED")
+        hid = r.get("proposal_id")
+        check("warfarin+ibuprofen -> PENDING_APPROVAL (review required)",
+              r["status"] == "PENDING_APPROVAL" and r.get("review_required") is True and hid)
 
-        # 5. Safe combination -> PENDING_APPROVAL
+        # 5. No HIGH interaction -> OK, no physician review required
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "paracetamol"]})).data
         pid = r.get("proposal_id")
-        check("warfarin+paracetamol -> PENDING_APPROVAL", r["status"] == "PENDING_APPROVAL" and pid)
+        check("warfarin+paracetamol -> OK (no review required)",
+              r["status"] == "OK" and r.get("review_required") is False and pid)
 
-        # 6. Cannot save without approval
-        r = (await client.call_tool("save_schedule", {"proposal_id": pid})).data
-        check("cannot save pending", r["status"] == "REFUSED")
+        # 6. Cannot save a HIGH proposal that is still pending review
+        r = (await client.call_tool("save_schedule", {"proposal_id": hid})).data
+        check("cannot save HIGH pending review", r["status"] == "REFUSED")
 
-        # 7. Approve
-        r = (await client.call_tool("approve_proposal", {"proposal_id": pid, "approver": "doctor"})).data
-        check("approve -> APPROVED", r["status"] == "APPROVED")
+        # 7. Approval rules: name AND explicit acknowledgement required; who and when recorded
+        r = (await client.call_tool("approve_proposal", {"proposal_id": hid, "approver": "  ", "acknowledged": True})).data
+        check("approve with blank approver -> REFUSED", r["status"] == "REFUSED"
+              and r["rules"][0]["rule"] == "approver_required")
+        r = (await client.call_tool("approve_proposal", {"proposal_id": hid, "approver": "Dr. Test"})).data
+        check("approve without acknowledgement -> REFUSED", r["status"] == "REFUSED"
+              and r["rules"][0]["rule"] == "acknowledgement_required")
+        r = (await client.call_tool("approve_proposal", {"proposal_id": hid, "approver": "Dr. Test", "acknowledged": False})).data
+        check("approve with acknowledged=false -> REFUSED", r["status"] == "REFUSED")
+        r = (await client.call_tool("get_proposal", {"proposal_id": hid})).data
+        check("refused approval leaves proposal pending", r["status"] == "PENDING_APPROVAL")
+        r = (await client.call_tool("approve_proposal", {"proposal_id": hid, "approver": "Dr. Test", "acknowledged": True})).data
+        check("approve with name + acknowledgement -> APPROVED, who and when recorded",
+              r["status"] == "APPROVED" and r.get("approved_by") == "Dr. Test" and bool(r.get("approved_at")))
 
         # 8. Save after approve
-        r = (await client.call_tool("save_schedule", {"proposal_id": pid})).data
+        r = (await client.call_tool("save_schedule", {"proposal_id": hid})).data
         check("save after approve -> SAVED", r["status"] == "SAVED")
 
-        # 9. Reject flow
-        r = (await client.call_tool("propose_schedule", {"drugs": ["ibuprofen", "paracetamol"]})).data
+        # 9. Reject flow (HIGH proposal): name required, who and when recorded
+        r = (await client.call_tool("propose_schedule", {"drugs": ["clarithromycin", "simvastatin"]})).data
         pid2 = r.get("proposal_id")
-        r = (await client.call_tool("reject_proposal", {"proposal_id": pid2, "approver": "doctor"})).data
-        check("reject -> REJECTED", r["status"] == "REJECTED")
+        r = (await client.call_tool("reject_proposal", {"proposal_id": pid2, "approver": ""})).data
+        check("reject without approver -> REFUSED", r["status"] == "REFUSED")
+        r = (await client.call_tool("reject_proposal", {"proposal_id": pid2, "approver": "Dr. Test"})).data
+        check("reject -> REJECTED, who and when recorded",
+              r["status"] == "REJECTED" and r.get("rejected_by") == "Dr. Test" and bool(r.get("rejected_at")))
 
-        # 10. Cannot save rejected
+        # 10. Cannot save or approve a rejected proposal
         r = (await client.call_tool("save_schedule", {"proposal_id": pid2})).data
         check("cannot save rejected", r["status"] == "REFUSED")
+        r = (await client.call_tool("approve_proposal", {"proposal_id": pid2, "approver": "Dr. Test", "acknowledged": True})).data
+        check("cannot approve rejected", r["status"] == "REFUSED")
+
+        # 10b. A proposal without HIGH needs no review: it cannot be approved, and it can be saved directly
+        r = (await client.call_tool("approve_proposal", {"proposal_id": pid, "approver": "Dr. Test", "acknowledged": True})).data
+        check("OK proposal is not pending review (approve refused)", r["status"] == "REFUSED"
+              and r["rules"][0]["rule"] == "not_pending")
+        r = (await client.call_tool("save_schedule", {"proposal_id": pid})).data
+        check("OK proposal saved directly -> SAVED", r["status"] == "SAVED")
 
         # 11. Empty drugs refused
         r = (await client.call_tool("propose_schedule", {"drugs": []})).data
@@ -81,13 +107,13 @@ async def main() -> None:
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin"] * 11})).data
         check("11 drugs -> REFUSED", r["status"] == "REFUSED")
 
-        # 13. Single drug OK
+        # 13. Single drug -> OK
         r = (await client.call_tool("propose_schedule", {"drugs": ["paracetamol"]})).data
-        check("single drug -> PENDING_APPROVAL", r["status"] == "PENDING_APPROVAL")
+        check("single drug -> OK", r["status"] == "OK")
 
-        # 14. Three drugs with HIGH -> BLOCKED
+        # 14. Three drugs with HIGH -> PENDING_APPROVAL
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "ibuprofen", "paracetamol"]})).data
-        check("3 drugs with HIGH -> BLOCKED", r["status"] == "BLOCKED")
+        check("3 drugs with HIGH -> PENDING_APPROVAL", r["status"] == "PENDING_APPROVAL")
 
         # 15. Duplicate drugs refused (after case/whitespace normalisation)
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", " Warfarin "]})).data
@@ -100,17 +126,18 @@ async def main() -> None:
 
         # 17. Guardrail rules explain the decision
         rules = [x["rule"] for x in r.get("rules", [])]
-        check("BLOCKED explained by high_interaction rule", r["status"] == "BLOCKED" and "high_interaction" in rules, str(rules))
+        check("PENDING_APPROVAL explained by high_interaction rule",
+              r["status"] == "PENDING_APPROVAL" and "high_interaction" in rules, str(rules))
 
-        # 18. New HIGH pair: two anticoagulants -> BLOCKED with same-class warning
+        # 18. HIGH pair: two anticoagulants -> PENDING_APPROVAL with same-class warning
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "apixaban"]})).data
-        check("warfarin+apixaban -> BLOCKED + same-class warning",
-              r["status"] == "BLOCKED" and any(w["class"] == "anticoagulant" for w in r.get("warnings", [])))
+        check("warfarin+apixaban -> PENDING_APPROVAL + same-class warning",
+              r["status"] == "PENDING_APPROVAL" and any(w["class"] == "anticoagulant" for w in r.get("warnings", [])))
 
-        # 19. Two NSAIDs without a listed pair -> still pending, but warned
+        # 19. Two NSAIDs without a listed pair -> OK (no review), but warned
         r = (await client.call_tool("propose_schedule", {"drugs": ["ibuprofen", "naproxen"]})).data
-        check("ibuprofen+naproxen -> PENDING_APPROVAL + NSAID warning",
-              r["status"] == "PENDING_APPROVAL" and any(w["class"] == "NSAID" for w in r.get("warnings", [])))
+        check("ibuprofen+naproxen -> OK + NSAID warning",
+              r["status"] == "OK" and any(w["class"] == "NSAID" for w in r.get("warnings", [])))
 
     print(f"\n=== {passed} passed, {failed} failed ===")
     if failed:

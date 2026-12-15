@@ -27,15 +27,20 @@ async def main() -> None:
         check("server exposes MVP tools",
               {"ask_leaflet", "propose_schedule", "save_schedule", "approve_proposal"} <= tools)
 
-        # HIGH interaction -> BLOCKED
+        # HIGH interaction -> PENDING_APPROVAL (physician review, FR-09); cannot save without approval
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "ibuprofen"]})).data
-        check("HIGH interaction -> BLOCKED", r["status"] == "BLOCKED")
+        check("HIGH interaction -> PENDING_APPROVAL", r["status"] == "PENDING_APPROVAL")
+        hid = r["proposal_id"]
+        saved = (await client.call_tool("save_schedule", {"proposal_id": hid})).data
+        check("cannot save HIGH without approval", saved["status"] == "REFUSED")
+        ok = (await client.call_tool("approve_proposal", {"proposal_id": hid, "approver": "Dr. Test"})).data
+        check("approve without explicit acknowledgement -> REFUSED", ok["status"] == "REFUSED")
+        ok = (await client.call_tool("approve_proposal", {"proposal_id": hid, "approver": "Dr. Test", "acknowledged": True})).data
+        check("approve with name + acknowledgement -> APPROVED", ok["status"] == "APPROVED" and ok.get("approved_at"))
 
-        # Safe combination -> PENDING_APPROVAL, cannot save without approval
+        # No HIGH interaction -> OK (no physician review required)
         r = (await client.call_tool("propose_schedule", {"drugs": ["warfarin", "paracetamol"]})).data
-        check("safe combination -> PENDING_APPROVAL", r["status"] == "PENDING_APPROVAL")
-        saved = (await client.call_tool("save_schedule", {"proposal_id": r["proposal_id"]})).data
-        check("cannot save without approval", saved["status"] == "REFUSED")
+        check("safe combination -> OK (no review required)", r["status"] == "OK")
 
         # Known drug -> OK with source
         r = (await client.call_tool("ask_leaflet", {"drug": "warfarin", "question": "What is it for?"})).data

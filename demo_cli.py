@@ -14,7 +14,7 @@ from guarded_server import mcp
 
 async def main() -> None:
     print("=== MedRx Doctor MVP (teaching prototype, not medical advice) ===")
-    print("Commands: check <drug1> <drug2> ... | ask <drug> <question> | approve <id> | reject <id> | save <id> | quit")
+    print("Commands: check <drug1> <drug2> ... | ask <drug> <question> | approve <id> <name> | reject <id> <name> | save <id> | quit")
     async with Client(mcp) as client:
         while True:
             try:
@@ -43,10 +43,20 @@ async def main() -> None:
                 r = (await client.call_tool("ask_leaflet", {"drug": bits[0], "question": bits[1]})).data
                 print(r)
             elif cmd == "approve":
-                r = (await client.call_tool("approve_proposal", {"proposal_id": rest, "approver": "doctor"})).data
+                bits = rest.split(maxsplit=1)
+                if len(bits) < 2:
+                    print("Usage: approve <id> <your name>")
+                    continue
+                ack = input("Type 'yes' to confirm 'I have reviewed this' (leaflet quote and source): ").strip().lower() == "yes"
+                r = (await client.call_tool("approve_proposal",
+                                            {"proposal_id": bits[0], "approver": bits[1], "acknowledged": ack})).data
                 print(r)
             elif cmd == "reject":
-                r = (await client.call_tool("reject_proposal", {"proposal_id": rest, "approver": "doctor"})).data
+                bits = rest.split(maxsplit=1)
+                if len(bits) < 2:
+                    print("Usage: reject <id> <your name>")
+                    continue
+                r = (await client.call_tool("reject_proposal", {"proposal_id": bits[0], "approver": bits[1]})).data
                 print(r)
             elif cmd == "save":
                 r = (await client.call_tool("save_schedule", {"proposal_id": rest})).data

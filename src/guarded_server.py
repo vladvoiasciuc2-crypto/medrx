@@ -7,6 +7,7 @@ import random
 import sys
 import time
 import uuid
+from datetime import datetime, timezone
 
 import requests
 from fastmcp import FastMCP
@@ -297,18 +298,21 @@ def propose_schedule(drugs: list[str]) -> dict:
             label = "NSAIDs" if cls == "NSAID" else f"{cls}s"
             warnings.append({"type": "same_class", "class": cls, "drugs": members,
                              "message": f"{len(members)} {label} combined: {', '.join(members)}"})
-    rules = [_rule("high_interaction", f"HIGH: {' + '.join(i['drugs'])} ({i['risk']})", "BLOCKED")
+    # FR-09 / ADR-0002: the physician review gate applies to HIGH interactions only (doctor version, no BLOCKED).
+    rules = [_rule("high_interaction",
+                   f"HIGH: {' + '.join(i['drugs'])} ({i['risk']}); physician review required", "PENDING_APPROVAL")
              for i in found if i["level"] == "HIGH"]
     if not rules:
         other = len(by_level["MODERATE"]) + len(by_level["LOW"])
-        detail = "no HIGH interaction; human approval required"
+        detail = "no HIGH interaction; physician review not required"
         if other:
-            detail += f" ({other} MODERATE/LOW interaction(s) to review)"
-        rules.append(_rule("no_high_interaction", detail, "PENDING_APPROVAL"))
+            detail += f" ({other} MODERATE/LOW interaction(s) shown)"
+        rules.append(_rule("no_high_interaction", detail, "OK"))
     rules += [_rule("same_class_warning", w["message"], "WARNING") for w in warnings]
     pid = uuid.uuid4().hex[:8]
-    status = "BLOCKED" if by_level["HIGH"] else "PENDING_APPROVAL"
-    PROPOSALS[pid] = {"drugs": names, "status": status,
+    review_required = bool(by_level["HIGH"])
+    status = "PENDING_APPROVAL" if review_required else "OK"
+    PROPOSALS[pid] = {"drugs": names, "status": status, "review_required": review_required,
                       "high_interactions": by_level["HIGH"], "moderate_interactions": by_level["MODERATE"],
                       "low_interactions": by_level["LOW"], "interactions": found,
                       "warnings": warnings, "rules": rules}
@@ -324,40 +328,67 @@ def get_proposal(proposal_id: str) -> dict:
     return {"proposal_id": proposal_id, **p}
 
 
-def _decide(proposal_id: str, approver: str, new_status: str, by_key: str, verb: str) -> dict:
+MAX_APPROVER_LEN = 100
+
+
+def _now_utc() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _decide(proposal_id: str, approver: str, new_status: str, key: str, verb: str,
+            acknowledged: bool | None = None) -> dict:
+    """Human review step (FR-09). Only a PENDING_APPROVAL proposal (one with a HIGH interaction) can be decided.
+    Needs a non-empty approver name; approving also needs an explicit acknowledgement. Records who and when."""
     p = PROPOSALS.get(proposal_id)
     if p is None:
         return _refused("no such proposal", "no_such_proposal", "no proposal with this id")
     if p["status"] != "PENDING_APPROVAL":
         return _refused(f"proposal is {p['status']}", "not_pending",
-                        f"only PENDING_APPROVAL proposals can be {verb} (this one is {p['status']})")
-    p.update({"status": new_status, by_key: approver})
-    p["rules"] = p["rules"] + [_rule("human_decision", f"{verb} by {approver}", new_status)]
+                        f"only proposals pending physician review (HIGH interaction) can be {verb} "
+                        f"(this one is {p['status']})")
+    who = (approver or "").strip()
+    if not who:
+        return _refused("approver name required", "approver_required",
+                        f"a non-empty approver name is required before a proposal can be {verb}")
+    if len(who) > MAX_APPROVER_LEN:
+        return _refused("approver name too long", "approver_required",
+                        f"approver name must be at most {MAX_APPROVER_LEN} characters")
+    if acknowledged is not None and acknowledged is not True:
+        return _refused("explicit confirmation required", "acknowledgement_required",
+                        "confirm 'I have reviewed this' (leaflet quote and source) before approving")
+    at = _now_utc()
+    p.update({"status": new_status, f"{key}_by": who, f"{key}_at": at})
+    p["rules"] = p["rules"] + [_rule("human_decision", f"{verb} by {who} at {at}", new_status)]
     return {"proposal_id": proposal_id, **p}
 
 
 @mcp.tool
-def approve_proposal(proposal_id: str, approver: str) -> dict:
-    """HUMAN step: approve a pending proposal."""
-    return _decide(proposal_id, approver, "APPROVED", "approved_by", "approved")
+def approve_proposal(proposal_id: str, approver: str = "", acknowledged: bool = False) -> dict:
+    """HUMAN step (UI only): approve a proposal pending review. Needs approver name + acknowledged=true."""
+    return _decide(proposal_id, approver, "APPROVED", "approved", "approved", acknowledged=acknowledged)
 
 
 @mcp.tool
-def reject_proposal(proposal_id: str, approver: str) -> dict:
-    """HUMAN step: reject a pending proposal."""
-    return _decide(proposal_id, approver, "REJECTED", "rejected_by", "rejected")
+def reject_proposal(proposal_id: str, approver: str = "") -> dict:
+    """HUMAN step (UI only): reject a proposal pending review. Needs approver name."""
+    return _decide(proposal_id, approver, "REJECTED", "rejected", "rejected")
 
 
 @mcp.tool
 def save_schedule(proposal_id: str) -> dict:
-    """Persist a schedule - allowed ONLY after approval."""
+    """Persist a check - allowed after approval, or directly when no review was required (no HIGH interaction)."""
     p = PROPOSALS.get(proposal_id)
-    if p is None or p["status"] != "APPROVED":
+    if p is None or p["status"] not in ("APPROVED", "OK"):
         current = "no such proposal" if p is None else f"status is {p['status']}"
         return _refused("approval required before saving", "approval_required",
                         f"approval required before saving ({current})")
+    if p["status"] == "APPROVED":
+        rule, detail = "saved_after_approval", f"saved after approval by {p.get('approved_by', '?')} at {p.get('approved_at', '?')}"
+    else:
+        rule, detail = "saved_no_review_needed", "saved; no HIGH interaction, physician review not required"
     p["status"] = "SAVED"
-    p["rules"] = p["rules"] + [_rule("saved_after_approval", f"saved after approval by {p.get('approved_by', '?')}", "SAVED")]
+    p["saved_at"] = _now_utc()
+    p["rules"] = p["rules"] + [_rule(rule, detail, "SAVED")]
     return {"proposal_id": proposal_id, **p}
 
 

@@ -175,6 +175,16 @@
     .actions { display: none; gap: 6px; margin-top: 8px; }
     .actions.show { display: flex; }
     .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .review-box { display: none; margin-top: 8px; padding: 8px; border: 1px solid var(--bad); border-radius: 3px; background: var(--bad-bg); }
+    .review-box.show { display: block; }
+    .review-box .rv-title { font-weight: 600; color: var(--bad); margin-bottom: 4px; }
+    .review-box .rv-evidence .ix { background: #fff; }
+    .review-box label { display: block; font-size: 12px; margin-top: 6px; }
+    .review-box input[type=text] { width: 100%; margin-top: 2px; }
+    .review-box .rv-ack { display: flex; gap: 6px; align-items: flex-start; }
+    .review-box .rv-ack input { width: auto; margin-top: 2px; }
+    .action-msg { font-size: 11px; color: var(--bad); margin-top: 4px; }
+    .decision { font-size: 11px; margin-top: 4px; }
     .ix {
       font-size: 11px;
       margin: 4px 0;
@@ -299,11 +309,20 @@
             <div id="drugSource" class="meta" style="margin:-4px 0 8px"></div>
             <button id="checkBtn" onclick="check()" style="margin-top:4px">Review Prescription</button>
             <div id="checkResult" class="result"><span class="meta">Add medications and click Review</span></div>
+            <div id="reviewBox" class="review-box">
+              <div class="rv-title">Physician review required (HIGH interaction)</div>
+              <div id="reviewEvidence" class="rv-evidence"></div>
+              <label for="approverName">Approver name (recorded with the decision)
+                <input id="approverName" type="text" placeholder="e.g. Dr. Popescu" maxlength="100" autocomplete="off" oninput="updateReviewControls()">
+              </label>
+              <label class="rv-ack"><input id="reviewAck" type="checkbox" onchange="updateReviewControls()"> <span>I have reviewed this: the leaflet quote and source above.</span></label>
+            </div>
             <div id="actions" class="actions">
               <button id="approveBtn" onclick="approve()">Approve</button>
               <button id="rejectBtn" class="outline" onclick="reject()">Reject</button>
               <button id="saveBtn" class="outline" onclick="save()">Save</button>
             </div>
+            <div id="actionMsg" class="action-msg"></div>
           </div>
         </div>
       </div>
@@ -576,7 +595,9 @@
 
     function snapshotProposal(d) {
       return {
-        proposal_id: d.proposal_id, drugs: d.drugs || [], status: d.status,
+        proposal_id: d.proposal_id, drugs: d.drugs || [], status: d.status, review_required: !!d.review_required,
+        approved_by: d.approved_by || null, approved_at: d.approved_at || null,
+        rejected_by: d.rejected_by || null, rejected_at: d.rejected_at || null,
         high_interactions: d.high_interactions || [], moderate_interactions: d.moderate_interactions || [],
         low_interactions: d.low_interactions || [], interactions: d.interactions || null,
         warnings: d.warnings || [], rules: d.rules || []
@@ -631,17 +652,24 @@
       URL.revokeObjectURL(url);
     }
 
+    // FR-09: Approve/Reject only for a proposal pending physician review (HIGH interaction).
+    // Save after approval, or directly when no review is required (status OK).
     function updateActions(status) {
       const actions = document.getElementById("actions");
       const approveBtn = document.getElementById("approveBtn");
       const rejectBtn = document.getElementById("rejectBtn");
       const saveBtn = document.getElementById("saveBtn");
+      const reviewBox = document.getElementById("reviewBox");
+      document.getElementById("actionMsg").textContent = "";
+      reviewBox.classList.toggle("show", status === "PENDING_APPROVAL");
       if (status === "PENDING_APPROVAL") {
         actions.classList.add("show");
         approveBtn.style.display = "";
         rejectBtn.style.display = "";
         saveBtn.style.display = "none";
-      } else if (status === "APPROVED") {
+        document.getElementById("reviewAck").checked = false;
+        updateReviewControls();
+      } else if (status === "APPROVED" || status === "OK") {
         actions.classList.add("show");
         approveBtn.style.display = "none";
         rejectBtn.style.display = "none";
@@ -649,6 +677,28 @@
       } else {
         actions.classList.remove("show");
       }
+    }
+
+    // Approve needs a name AND the explicit "I have reviewed this"; Reject needs a name. The backend enforces the same rules.
+    function updateReviewControls() {
+      const name = document.getElementById("approverName").value.trim();
+      const ack = document.getElementById("reviewAck").checked;
+      document.getElementById("approveBtn").disabled = !(name && ack);
+      document.getElementById("rejectBtn").disabled = !name;
+    }
+
+    // Evidence shown beside Approve: every HIGH interaction (with leaflet quote and source when available).
+    function reviewEvidenceHtml(d) {
+      const high = (Array.isArray(d.interactions) ? d.interactions : []).filter(i => i.level === "HIGH");
+      return high.map(i => `<div class="ix high">HIGH: ${escapeHtml((i.drugs || []).join(" + "))}${i.risk ? ` <span class="risk">(${escapeHtml(i.risk)})</span>` : ""}</div>`).join("");
+    }
+
+    function decisionHtml(d) {
+      let h = "";
+      if (d.approved_by) h += `<div class="decision">Approved by <b>${escapeHtml(d.approved_by)}</b> at ${escapeHtml(d.approved_at || "?")}</div>`;
+      if (d.rejected_by) h += `<div class="decision">Rejected by <b>${escapeHtml(d.rejected_by)}</b> at ${escapeHtml(d.rejected_at || "?")}</div>`;
+      if (d.status === "OK" && d.proposal_id) h += `<div class="meta">No HIGH interaction: physician review not required. You can save this check.</div>`;
+      return h;
     }
 
     function renderCheck(d, opts = {}) {
@@ -660,10 +710,12 @@
       h += warningsHtml(d);
       if (d.reason) h += `<div>${escapeHtml(d.reason)}</div>`;
       if (d.error) h += `<div>${escapeHtml(d.error)}</div>`;
+      h += decisionHtml(d);
       if (d.proposal_id) h += `<div class="meta">Ref: ${escapeHtml(d.proposal_id)}</div>`;
       if (opts.note) h += `<div class="meta">${escapeHtml(opts.note)}</div>`;
       h += guardrailsHtml(d.rules);
       el.innerHTML = h || "<span class='meta'>—</span>";
+      document.getElementById("reviewEvidence").innerHTML = reviewEvidenceHtml(d);
       lastId = opts.noActions ? null : (d.proposal_id || null);
       updateActions(opts.noActions ? null : d.status);
       if (d.status && !opts.restored) addHistory(`Review: ${d.drugs?.join(", ")||"?"} → ${d.status}`, d.proposal_id ? d : null);
@@ -709,20 +761,33 @@
       b.disabled = false;
     }
 
+    // A refused human step (e.g. missing name or confirmation) keeps the current proposal on screen and explains why.
+    function showDecision(r) {
+      if (r && r.status === "REFUSED") {
+        const detail = (r.rules || []).map(x => x.detail).join("; ");
+        document.getElementById("actionMsg").textContent = "Refused: " + (detail || r.reason || "not allowed");
+        return;
+      }
+      if (r && r.status === "ERROR") { document.getElementById("actionMsg").textContent = "Error: " + (r.error || "request failed"); return; }
+      renderCheck(r);
+    }
     async function approve() {
       if (!lastId) return;
-      const r = await fetch(API+"/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({proposal_id:lastId,approver:"doctor"})}).then(r=>r.json());
-      renderCheck(r);
+      const approver = document.getElementById("approverName").value.trim();
+      const acknowledged = document.getElementById("reviewAck").checked;
+      const r = await fetch(API+"/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({proposal_id:lastId,approver,acknowledged})}).then(r=>r.json());
+      showDecision(r);
     }
     async function reject() {
       if (!lastId) return;
-      const r = await fetch(API+"/reject",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({proposal_id:lastId,approver:"doctor"})}).then(r=>r.json());
-      renderCheck(r);
+      const approver = document.getElementById("approverName").value.trim();
+      const r = await fetch(API+"/reject",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({proposal_id:lastId,approver})}).then(r=>r.json());
+      showDecision(r);
     }
     async function save() {
       if (!lastId) return;
       const r = await fetch(API+"/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({proposal_id:lastId})}).then(r=>r.json());
-      renderCheck(r);
+      showDecision(r);
     }
 
     // ---- Interaction / warning / guardrail rendering (all dynamic text escaped) ----
@@ -772,10 +837,10 @@
 
     // ---- Demo walkthrough: drives the real UI and real server requests ----
     const DEMO_STEPS = [
-      "HIGH interaction: warfarin + aspirin → BLOCKED",
-      "MODERATE interaction: simvastatin + amlodipine → PENDING_APPROVAL",
+      "HIGH interaction: warfarin + aspirin → PENDING_APPROVAL (physician review)",
+      "MODERATE interaction: simvastatin + amlodipine → OK (no review needed)",
       "Leaflet question: metformin and alcohol",
-      "History restore: reopen the pending proposal"
+      "History restore: reopen the HIGH proposal pending review"
     ];
     const DEMO_TYPE_MS = 45, DEMO_PAUSE_MS = 900;
     let demoRunning = false, demoStopRequested = false;
@@ -837,18 +902,19 @@
           for (const d of ["warfarin", "aspirin"]) { await demoType(input, d); addDrug(); await demoSleep(250); }
           demoCheckStop();
           await check();
-          if (lastCheck?.status !== "BLOCKED") throw new Error("expected BLOCKED, got " + (lastCheck?.status || "no response"));
-          return "BLOCKED - " + (lastCheck.rules || []).filter(r => r.outcome === "BLOCKED").map(r => r.detail).join("; ");
+          if (lastCheck?.status !== "PENDING_APPROVAL") throw new Error("expected PENDING_APPROVAL, got " + (lastCheck?.status || "no response"));
+          if (!document.getElementById("reviewBox").classList.contains("show")) throw new Error("review panel not shown");
+          pendingId = lastCheck.proposal_id;
+          return "PENDING_APPROVAL - " + (lastCheck.rules || []).filter(r => r.rule === "high_interaction").map(r => r.detail).join("; ");
         });
         await step(1, async () => {
           showView("check"); clearDrugs();
           for (const d of ["simvastatin", "amlodipine"]) { await demoType(input, d); addDrug(); await demoSleep(250); }
           demoCheckStop();
           await check();
-          if (lastCheck?.status !== "PENDING_APPROVAL") throw new Error("expected PENDING_APPROVAL, got " + (lastCheck?.status || "no response"));
-          pendingId = lastCheck.proposal_id;
+          if (lastCheck?.status !== "OK") throw new Error("expected OK, got " + (lastCheck?.status || "no response"));
           const mod = (lastCheck.interactions || []).filter(i => i.level === "MODERATE").map(i => i.drugs.join(" + ") + " (" + i.risk + ")");
-          return "PENDING_APPROVAL - MODERATE: " + (mod.join(", ") || "none");
+          return "OK, no review needed - MODERATE: " + (mod.join(", ") || "none");
         });
         await step(2, async () => {
           showView("leaflet");
@@ -865,13 +931,14 @@
           document.getElementById("historySearch").value = ""; filterHistory();
           const idx = history.findIndex(h => h.proposal?.proposal_id === pendingId);
           const el = idx >= 0 ? document.querySelector('#history .history-item[data-idx="' + idx + '"]') : null;
-          if (!el) throw new Error("pending proposal not found in history");
+          if (!el) throw new Error("HIGH proposal pending review not found in history");
           el.scrollIntoView({ block: "center" }); el.classList.add("demo-focus");
           await demoSleep(DEMO_PAUSE_MS);
           demoCheckStop();
           el.click();
           for (let t = 0; t < 40 && !(currentView() === "check" && lastCheck?.proposal_id === pendingId); t++) await demoSleep(100);
           if (lastCheck?.proposal_id !== pendingId) throw new Error("restore did not complete");
+          if (lastCheck.status !== "PENDING_APPROVAL" || document.getElementById("approveBtn").style.display === "none") throw new Error("restored proposal is not pending review");
           return "Restored " + pendingId + " (" + lastCheck.status + ") - Approve/Reject available";
         });
         msg.textContent = "Demo complete. Normal use continues; your earlier entries were restored.";

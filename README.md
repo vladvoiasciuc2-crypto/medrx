@@ -90,7 +90,8 @@ Aspirin is classed as an NSAID in the dataset, so it is included in the NSAID ru
 - Duplicate drugs refused; same-class warning for 2+ NSAIDs or 2+ anticoagulants
 - History with search; click a history item to restore a proposal
 - CSV export of activity log
-- "Run demo" button: walks through HIGH blocked -> MODERATE pending -> leaflet question -> history restore
+- "Run demo" button: walks through HIGH pending physician review -> MODERATE OK (no review needed) -> leaflet question -> history restore of the HIGH proposal
+- Review gate (FR-09, ADR-0002): only a check with a HIGH interaction is `PENDING_APPROVAL`; Approve needs an approver name and the "I have reviewed this" confirmation, Reject needs a name; who and when are recorded. A check without HIGH is `OK` and can be saved directly.
 
 ### HTTP API (web_server.py)
 
@@ -100,7 +101,8 @@ Aspirin is classed as an NSAID in the dataset, so it is included in the NSAID ru
 | GET | `/proposal/<id>` | - (404 if unknown) |
 | POST | `/propose` | `{"drugs": [...]}` |
 | POST | `/ask` | `{"drug": "...", "question": "..."}` |
-| POST | `/approve`, `/reject` | `{"proposal_id": "...", "approver": "doctor"}` |
+| POST | `/approve` | `{"proposal_id": "...", "approver": "Dr. Name", "acknowledged": true}` |
+| POST | `/reject` | `{"proposal_id": "...", "approver": "Dr. Name"}` |
 | POST | `/save` | `{"proposal_id": "..."}` |
 
 Bad requests get a JSON error (`{"status": "ERROR", "error": ...}`): 400 for malformed JSON,

@@ -37,8 +37,9 @@ MAX_BODY_BYTES = 1_000_000
 POST_ROUTES = {
     "/propose": ("propose_schedule", ("drugs",), ()),
     "/ask": ("ask_leaflet", ("drug", "question"), ()),
-    "/approve": ("approve_proposal", ("proposal_id",), (("approver", "doctor"),)),
-    "/reject": ("reject_proposal", ("proposal_id",), (("approver", "doctor"),)),
+    # No default approver: an empty name or a missing acknowledgement is refused by the backend (FR-09).
+    "/approve": ("approve_proposal", ("proposal_id",), (("approver", ""), ("acknowledged", False))),
+    "/reject": ("reject_proposal", ("proposal_id",), (("approver", ""),)),
     "/save": ("save_schedule", ("proposal_id",), ()),
 }
 
