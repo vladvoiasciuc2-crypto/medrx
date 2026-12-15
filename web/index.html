@@ -3,182 +3,277 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MedRx – Doctor</title>
+  <title>MedRx — Drug Interaction Check</title>
   <style>
     :root {
-      --bg: #0f1419;
-      --card: #1a2332;
-      --border: #2d3a4d;
-      --text: #e7ecf3;
-      --muted: #8b9bb4;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --ok: #22c55e;
-      --warn: #f59e0b;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --success: #10b981;
+      --warning: #f59e0b;
       --danger: #ef4444;
+      --radius: 12px;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
     }
-    .header {
-      background: var(--card);
+    header {
+      background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 1rem 1.5rem;
+      padding: 1rem 2rem;
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      justify-content: space-between;
     }
-    .header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    .logo { display: flex; align-items: center; gap: 0.75rem; }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-weight: 700; font-size: 1.1rem;
+    }
+    .logo h1 { font-size: 1.25rem; font-weight: 600; }
+    .logo span { color: var(--text-secondary); font-size: 0.8rem; }
     .badge {
-      background: #1e3a5f;
-      color: #93c5fd;
-      font-size: 0.7rem;
-      padding: 0.2rem 0.5rem;
-      border-radius: 999px;
+      background: #e0f2fe; color: #0369a1;
+      padding: 0.25rem 0.75rem; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 500;
     }
-    .container { max-width: 800px; margin: 0 auto; padding: 1.5rem; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
     .card {
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.25rem;
-      margin-bottom: 1rem;
+      border-radius: var(--radius);
+      padding: 1.5rem;
     }
-    .card h2 { margin: 0 0 1rem; font-size: 1rem; font-weight: 600; }
-    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .card h2 {
+      font-size: 1rem; font-weight: 600;
+      margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .card h2 svg { width: 18px; height: 18px; color: var(--primary); }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 0.4rem;
+    }
     input {
-      flex: 1;
-      min-width: 120px;
-      background: var(--bg);
+      width: 100%;
+      padding: 0.7rem 0.9rem;
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0.6rem 0.8rem;
-      color: var(--text);
       font-size: 0.95rem;
+      transition: border-color 0.15s;
     }
-    input:focus { outline: none; border-color: var(--accent); }
+    input:focus { outline: none; border-color: var(--primary); }
+    .input-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .input-row input { flex: 1; }
     button {
-      background: var(--accent);
+      background: var(--primary);
       color: white;
       border: none;
       border-radius: 8px;
-      padding: 0.6rem 1rem;
+      padding: 0.7rem 1.2rem;
       font-size: 0.9rem;
       font-weight: 500;
       cursor: pointer;
+      transition: background 0.15s;
     }
-    button:hover { background: var(--accent-hover); }
-    button.secondary { background: #374151; }
-    button.secondary:hover { background: #4b5563; }
+    button:hover { background: var(--primary-dark); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: #f1f5f9; color: var(--text); }
+    button.secondary:hover { background: #e2e8f0; }
     button.danger { background: var(--danger); }
     button.danger:hover { background: #dc2626; }
     .result {
-      background: var(--bg);
+      margin-top: 1rem;
+      padding: 1rem;
+      background: #f8fafc;
       border-radius: 8px;
-      padding: 0.8rem;
-      margin-top: 0.75rem;
-      font-family: ui-monospace, monospace;
-      font-size: 0.8rem;
-      white-space: pre-wrap;
-      min-height: 2.5rem;
+      font-size: 0.85rem;
+      min-height: 60px;
     }
     .status {
-      display: inline-block;
-      padding: 0.15rem 0.5rem;
-      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.7rem;
+      border-radius: 6px;
       font-size: 0.75rem;
       font-weight: 600;
       margin-bottom: 0.5rem;
     }
-    .status.ok { background: #166534; color: #86efac; }
-    .status.pending { background: #854d0e; color: #fde047; }
-    .status.blocked { background: #991b1b; color: #fca5a5; }
-    .status.refused { background: #7f1d1d; color: #fecaca; }
-    .actions { margin-top: 0.75rem; display: none; }
-    .actions.show { display: flex; gap: 0.5rem; }
-    .disclaimer { color: var(--muted); font-size: 0.75rem; margin-top: 1.5rem; text-align: center; }
+    .status.ok { background: #d1fae5; color: #065f46; }
+    .status.pending { background: #fef3c7; color: #92400e; }
+    .status.blocked { background: #fee2e2; color: #991b1b; }
+    .status.refused { background: #fecaca; color: #7f1d1d; }
+    .actions {
+      display: none;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+    .actions.show { display: flex; }
+    .answer { line-height: 1.5; color: var(--text); }
+    .source { font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.5rem; }
+    .disclaimer {
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      margin-top: 2rem;
+      padding: 1rem;
+    }
+    .loading { opacity: 0.6; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <h1>MedRx</h1>
+  <header>
+    <div class="logo">
+      <div class="logo-icon">Rx</div>
+      <div>
+        <h1>MedRx</h1>
+        <span>Drug Interaction Assistant</span>
+      </div>
+    </div>
     <span class="badge">Doctor MVP</span>
-  </div>
-  <div class="container">
-    <div class="card">
-      <h2>Check drug interaction</h2>
-      <div class="row">
-        <input id="drugs" placeholder="e.g. warfarin paracetamol">
-        <button onclick="check()">Check</button>
+  </header>
+
+  <main>
+    <div class="grid">
+      <div class="card">
+        <h2>
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Check Interaction
+        </h2>
+        <label>Enter drugs (space-separated)</label>
+        <div class="input-row">
+          <input id="drugs" placeholder="warfarin paracetamol">
+          <button id="checkBtn" onclick="check()">Check</button>
+        </div>
+        <div id="checkResult" class="result">
+          <span style="color: var(--text-secondary)">Enter drugs and click Check</span>
+        </div>
+        <div id="actions" class="actions">
+          <button onclick="approve()">Approve</button>
+          <button class="secondary" onclick="reject()">Reject</button>
+          <button class="secondary" onclick="save()">Save</button>
+        </div>
       </div>
-      <div id="checkResult" class="result">Enter drugs and click Check</div>
-      <div id="actions" class="actions">
-        <button onclick="approve()">Approve</button>
-        <button class="secondary" onclick="reject()">Reject</button>
-        <button class="secondary" onclick="save()">Save</button>
+
+      <div class="card">
+        <h2>
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Ask Leaflet
+        </h2>
+        <label>Drug name</label>
+        <input id="drug" placeholder="warfarin" style="margin-bottom: 0.75rem">
+        <label>Question</label>
+        <div class="input-row">
+          <input id="question" placeholder="What is it for?">
+          <button id="askBtn" onclick="ask()">Ask</button>
+        </div>
+        <div id="askResult" class="result">
+          <span style="color: var(--text-secondary)">Enter a drug and question</span>
+        </div>
       </div>
     </div>
 
-    <div class="card">
-      <h2>Ask about a drug</h2>
-      <div class="row">
-        <input id="drug" placeholder="drug name" style="flex: 0.4">
-        <input id="question" placeholder="question" style="flex: 0.6">
-        <button onclick="ask()">Ask</button>
-      </div>
-      <div id="askResult" class="result">Enter a drug and question</div>
-    </div>
-
-    <p class="disclaimer">Teaching prototype. Toy data. Not medical advice.</p>
-  </div>
+    <p class="disclaimer">
+      Teaching prototype. Toy data only. Not medical advice. Always verify with official sources.
+    </p>
+  </main>
 
   <script>
     let lastId = null;
     const API = "http://127.0.0.1:8765";
 
-    function statusClass(s) {
-      if (s === "OK" || s === "APPROVED" || s === "SAVED") return "ok";
-      if (s === "PENDING_APPROVAL") return "pending";
-      if (s === "BLOCKED") return "blocked";
-      if (s === "REFUSED" || s === "REJECTED") return "refused";
-      return "";
+    function statusHtml(s) {
+      const map = {
+        OK: ["ok", "OK"],
+        APPROVED: ["ok", "Approved"],
+        SAVED: ["ok", "Saved"],
+        PENDING_APPROVAL: ["pending", "Pending Approval"],
+        BLOCKED: ["blocked", "Blocked"],
+        REFUSED: ["refused", "Refused"],
+        REJECTED: ["refused", "Rejected"],
+        DEGRADED: ["pending", "Degraded"]
+      };
+      const [cls, label] = map[s] || ["", s];
+      return cls ? `<span class="status ${cls}">${label}</span>` : "";
     }
 
-    function showResult(el, data) {
+    function renderCheck(data) {
+      const el = document.getElementById("checkResult");
       const st = data.status || "";
-      const cls = statusClass(st);
-      const badge = st ? `<span class="status ${cls}">${st}</span>\n` : "";
-      el.innerHTML = badge + JSON.stringify(data, null, 2);
+      let html = statusHtml(st);
+      if (data.high_interactions && data.high_interactions.length) {
+        html += `<div style="color: var(--danger); font-size: 0.8rem; margin: 0.5rem 0">HIGH interaction: ${data.high_interactions.map(p => p.join(" + ")).join(", ")}</div>`;
+      }
+      if (data.reason) html += `<div style="margin-top: 0.5rem">${data.reason}</div>`;
+      if (data.proposal_id) html += `<div class="source">Proposal: ${data.proposal_id}</div>`;
+      el.innerHTML = html || JSON.stringify(data, null, 2);
+      lastId = data.proposal_id || null;
+      document.getElementById("actions").classList.toggle("show", !!lastId && st === "PENDING_APPROVAL");
+    }
+
+    function renderAsk(data) {
+      const el = document.getElementById("askResult");
+      const st = data.status || "";
+      let html = statusHtml(st);
+      if (data.answer) html += `<div class="answer">${data.answer}</div>`;
+      if (data.reason) html += `<div>${data.reason}</div>`;
+      if (data.source) html += `<div class="source">Source: ${data.source}</div>`;
+      if (data.disclaimer) html += `<div class="source">${data.disclaimer}</div>`;
+      el.innerHTML = html || JSON.stringify(data, null, 2);
     }
 
     async function check() {
       const drugs = document.getElementById("drugs").value.trim().split(/\s+/).filter(Boolean);
       if (!drugs.length) return;
-      const r = await fetch(API + "/propose", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({drugs})
-      }).then(r => r.json());
-      showResult(document.getElementById("checkResult"), r);
-      lastId = r.proposal_id || null;
-      document.getElementById("actions").classList.toggle("show", !!lastId);
+      const btn = document.getElementById("checkBtn");
+      btn.disabled = true; btn.textContent = "...";
+      try {
+        const r = await fetch(API + "/propose", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({drugs})
+        }).then(r => r.json());
+        renderCheck(r);
+      } catch (e) {
+        document.getElementById("checkResult").innerHTML = `<span class="status refused">Error</span><div>${e.message}</div>`;
+      }
+      btn.disabled = false; btn.textContent = "Check";
     }
 
     async function ask() {
       const drug = document.getElementById("drug").value.trim();
       const question = document.getElementById("question").value.trim();
       if (!drug || !question) return;
-      const r = await fetch(API + "/ask", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({drug, question})
-      }).then(r => r.json());
-      showResult(document.getElementById("askResult"), r);
+      const btn = document.getElementById("askBtn");
+      btn.disabled = true; btn.textContent = "...";
+      try {
+        const r = await fetch(API + "/ask", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({drug, question})
+        }).then(r => r.json());
+        renderAsk(r);
+      } catch (e) {
+        document.getElementById("askResult").innerHTML = `<span class="status refused">Error</span><div>${e.message}</div>`;
+      }
+      btn.disabled = false; btn.textContent = "Ask";
     }
 
     async function approve() {
@@ -188,7 +283,7 @@
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({proposal_id: lastId, approver: "doctor"})
       }).then(r => r.json());
-      showResult(document.getElementById("checkResult"), r);
+      renderCheck(r);
     }
 
     async function reject() {
@@ -198,7 +293,7 @@
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({proposal_id: lastId, approver: "doctor"})
       }).then(r => r.json());
-      showResult(document.getElementById("checkResult"), r);
+      renderCheck(r);
     }
 
     async function save() {
@@ -208,7 +303,7 @@
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({proposal_id: lastId})
       }).then(r => r.json());
-      showResult(document.getElementById("checkResult"), r);
+      renderCheck(r);
     }
   </script>
 </body>
