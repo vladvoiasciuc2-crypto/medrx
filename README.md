@@ -13,43 +13,67 @@ Teaching prototype for checking drug-drug interactions (Version D). Not medical 
 
 ## Lab 4 – MVP
 
-### Web UI (recommended for presentation)
+### Setup
 
 ```bash
+git clone https://github.com/vladvoiasciuc2-crypto/medrx.git
+cd medrx
+python -m venv .venv
+.venv\Scripts\activate        # Windows
+source .venv/bin/activate     # Linux/Mac
+pip install fastmcp requests
+```
+
+### Run the web UI
+
+```bash
+# Set API key (PowerShell)
+$env:GEMINI_API_KEY = "your-key-here"
+
 python web_server.py
 ```
 
 Open http://127.0.0.1:8765 in a browser.
 
-### CLI demo (alternative)
+### Run offline (no API key)
 
 ```bash
-python demo_cli.py
+$env:LLM_PROVIDER = "fake"
+python web_server.py
 ```
 
-### Environment variables (names only — never commit values)
+### Environment variables
 
 | Variable | Purpose |
 |----------|---------|
-| `LLM_PROVIDER` | `fake` (offline, no key) or unset for Gemini |
+| `LLM_PROVIDER` | `fake` for offline, or unset for Gemini |
 | `FAKE_LLM_FAILURES` | Number of 429s to simulate (fake mode) |
-| `GEMINI_API_KEY` | Required only when `LLM_PROVIDER` is not `fake` |
-| `GEMINI_MODEL` | Optional, default `gemini-flash-latest` |
+| `GEMINI_API_KEY` | Required when not using fake |
+| `GEMINI_MODEL` | Optional, default `gemini-3.5-flash-lite` |
 
-### Run the smoke test
+### Run tests
 
 ```bash
-pip install fastmcp requests
 python tests/smoke_test_mvp.py
+python tests/full_test.py
 ```
 
-### Integration status (MVP path)
+### Dataset
 
-| Component | Status | Notes |
-|-----------|--------|-------|
-| MCP tools | Real | |
-| Leaflet store | Real | 3 drugs |
-| LLM adapter | Real | fake + Gemini |
-| Approval gate | Real | |
-| UI | Real (web) | `web_server.py` + `web/index.html` |
-| Groq fallback | Stub | Not implemented |
+12 drugs: ibuprofen, warfarin, paracetamol, aspirin, omeprazole, metformin, amlodipine, simvastatin, ramipril, furosemide, prednisolone, amoxicillin
+
+Interactions:
+- HIGH: ibuprofen+warfarin, aspirin+warfarin
+- MODERATE: ibuprofen+aspirin, simvastatin+amlodipine, metformin+furosemide, ramipril+furosemide
+- LOW: omeprazole+warfarin
+
+### Integration status
+
+| Component | Status |
+|-----------|--------|
+| MCP tools | Real |
+| Leaflet store | Real (12 drugs) |
+| LLM adapter | Real (fake + Gemini) |
+| Approval gate | Real |
+| Web UI | Real |
+| Groq fallback | Stub |
