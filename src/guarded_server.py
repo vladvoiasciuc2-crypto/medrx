@@ -16,48 +16,48 @@ log = logging.getLogger("medrx")
 
 mcp = FastMCP("medrx-mvp")
 
-# ---- Toy dataset (32 common medications) -------------------------------------------
+# ---- Toy dataset (32 common medications with detailed leaflets) --------------------
 DRUGS = {
     # Analgesics / NSAIDs
-    "ibuprofen": {"class": "NSAID", "notes": "Take with food. Avoid in kidney disease."},
-    "paracetamol": {"class": "analgesic", "notes": "Avoid alcohol. Max 4g/day."},
-    "aspirin": {"class": "NSAID", "notes": "Low dose for heart. High dose for pain."},
-    "naproxen": {"class": "NSAID", "notes": "Take with food. Longer acting than ibuprofen."},
-    "diclofenac": {"class": "NSAID", "notes": "Topical or oral. Cardiac risk with long-term use."},
+    "ibuprofen": {"class": "NSAID", "notes": "Take with food. Avoid in kidney disease, asthma, stomach ulcers. Avoid alcohol (increases stomach bleeding risk). Max 1200mg/day OTC. May increase blood pressure."},
+    "paracetamol": {"class": "analgesic", "notes": "Avoid alcohol (liver damage risk). Max 4g/day. Safe in pregnancy. Overdose is dangerous - seek help immediately. Can be taken with or without food."},
+    "aspirin": {"class": "NSAID", "notes": "Low dose (75-100mg) for heart protection. High dose for pain. Avoid alcohol (bleeding risk). Avoid in children under 16 (Reye's syndrome). Take with food. Stop before surgery."},
+    "naproxen": {"class": "NSAID", "notes": "Take with food. Longer acting than ibuprofen (twice daily). Avoid alcohol. Avoid in kidney disease, stomach ulcers, heart failure. May cause stomach upset."},
+    "diclofenac": {"class": "NSAID", "notes": "Topical gel preferred for joint pain. Oral has cardiac risk with long-term use. Avoid alcohol. Avoid in heart disease, stroke history. Take with food."},
     # Anticoagulants
-    "warfarin": {"class": "anticoagulant", "notes": "Needs INR monitoring. Avoid vitamin K foods."},
-    "rivaroxaban": {"class": "anticoagulant", "notes": "Take with food. No routine monitoring."},
-    "apixaban": {"class": "anticoagulant", "notes": "Twice daily. No routine monitoring."},
+    "warfarin": {"class": "anticoagulant", "notes": "Needs regular INR blood tests. Avoid vitamin K foods (leafy greens) in large amounts. Avoid alcohol (affects INR, increases bleeding). Report unusual bruising or bleeding. Many drug interactions."},
+    "rivaroxaban": {"class": "anticoagulant", "notes": "Take with food (15mg and 20mg doses). No routine monitoring needed. Avoid alcohol. Do not stop suddenly. Report bleeding. Avoid other anticoagulants and NSAIDs."},
+    "apixaban": {"class": "anticoagulant", "notes": "Twice daily. No routine monitoring. Avoid alcohol. Do not stop suddenly. Report bleeding. Lower bleeding risk than warfarin. Avoid NSAIDs."},
     # GI / PPI
-    "omeprazole": {"class": "PPI", "notes": "Take before meals. Long-term use caution."},
-    "lansoprazole": {"class": "PPI", "notes": "Take before breakfast. Similar to omeprazole."},
-    "ranitidine": {"class": "H2 blocker", "notes": "For heartburn. Less potent than PPIs."},
+    "omeprazole": {"class": "PPI", "notes": "Take before meals, preferably morning. Long-term use may reduce magnesium, B12, increase fracture risk. Avoid alcohol (worsens acid reflux). Can interact with clopidogrel."},
+    "lansoprazole": {"class": "PPI", "notes": "Take before breakfast. Similar to omeprazole. Avoid alcohol. Long-term use caution. May take 2-3 days for full effect."},
+    "ranitidine": {"class": "H2 blocker", "notes": "For heartburn. Less potent than PPIs. Can take with or without food. Avoid alcohol. May cause headache. Not for long-term use without review."},
     # Diabetes
-    "metformin": {"class": "antidiabetic", "notes": "Take with meals. Monitor kidney function."},
-    "gliclazide": {"class": "sulfonylurea", "notes": "May cause hypoglycemia. Take with food."},
-    "sitagliptin": {"class": "DPP-4 inhibitor", "notes": "Once daily. Low hypoglycemia risk."},
+    "metformin": {"class": "antidiabetic", "notes": "Take with meals to reduce stomach upset. Monitor kidney function. Avoid alcohol (lactic acidosis risk). Does not cause hypoglycemia alone. Stop before contrast scans."},
+    "gliclazide": {"class": "sulfonylurea", "notes": "May cause hypoglycemia - carry glucose. Take with food. Avoid alcohol (can cause hypoglycemia or flushing). Monitor blood sugar. Weight gain possible."},
+    "sitagliptin": {"class": "DPP-4 inhibitor", "notes": "Once daily. Low hypoglycemia risk when used alone. Can take with or without food. Avoid alcohol. Report severe abdominal pain (pancreatitis risk)."},
     # Cardiovascular
-    "amlodipine": {"class": "calcium blocker", "notes": "For blood pressure. May cause ankle swelling."},
-    "simvastatin": {"class": "statin", "notes": "Take at night. Avoid grapefruit."},
-    "atorvastatin": {"class": "statin", "notes": "Any time of day. Stronger than simvastatin."},
-    "ramipril": {"class": "ACE inhibitor", "notes": "For blood pressure. Dry cough possible."},
-    "losartan": {"class": "ARB", "notes": "Alternative to ACE inhibitors. Less cough."},
-    "bisoprolol": {"class": "beta blocker", "notes": "For heart rate and BP. Do not stop suddenly."},
-    "furosemide": {"class": "diuretic", "notes": "Take in morning. Monitor electrolytes."},
-    "spironolactone": {"class": "diuretic", "notes": "Potassium-sparing. Monitor potassium."},
-    "digoxin": {"class": "cardiac glycoside", "notes": "Narrow therapeutic index. Monitor levels."},
+    "amlodipine": {"class": "calcium blocker", "notes": "For blood pressure. May cause ankle swelling. Avoid grapefruit juice. Avoid alcohol (increases dizziness). Take at same time daily. Do not stop suddenly."},
+    "simvastatin": {"class": "statin", "notes": "Take at night. Avoid grapefruit juice. Avoid alcohol in excess (liver risk). Report unexplained muscle pain. Avoid with clarithromycin. Monitor liver function."},
+    "atorvastatin": {"class": "statin", "notes": "Any time of day. Stronger than simvastatin. Avoid grapefruit juice. Avoid excess alcohol. Report muscle pain. Avoid with clarithromycin. Monitor liver function."},
+    "ramipril": {"class": "ACE inhibitor", "notes": "For blood pressure. Dry cough possible. Avoid alcohol (increases dizziness). Avoid potassium supplements. Do not use in pregnancy. Monitor kidney function."},
+    "losartan": {"class": "ARB", "notes": "Alternative to ACE inhibitors. Less cough. Avoid alcohol. Avoid potassium supplements. Do not use in pregnancy. Take with or without food."},
+    "bisoprolol": {"class": "beta blocker", "notes": "For heart rate and BP. Do not stop suddenly (rebound risk). Avoid alcohol. May mask low blood sugar symptoms. Can cause fatigue, cold hands."},
+    "furosemide": {"class": "diuretic", "notes": "Take in morning (causes urination). Monitor electrolytes (potassium). Avoid alcohol (dehydration). May cause dizziness. Report muscle cramps."},
+    "spironolactone": {"class": "diuretic", "notes": "Potassium-sparing. Monitor potassium levels. Avoid potassium supplements. Avoid alcohol. May cause breast tenderness. Take with food."},
+    "digoxin": {"class": "cardiac glycoside", "notes": "Narrow therapeutic index - regular blood tests needed. Avoid alcohol. Many interactions. Report nausea, visual changes (toxicity signs). Take at same time daily."},
     # Steroids
-    "prednisolone": {"class": "corticosteroid", "notes": "Taper dose. Take with food."},
-    "dexamethasone": {"class": "corticosteroid", "notes": "Potent. Used in severe inflammation."},
+    "prednisolone": {"class": "corticosteroid", "notes": "Taper dose - do not stop suddenly. Take with food. Avoid alcohol (stomach risk). May cause weight gain, mood changes, high blood sugar. Increases infection risk."},
+    "dexamethasone": {"class": "corticosteroid", "notes": "Potent. Used in severe inflammation. Taper dose. Avoid alcohol. Take with food. May cause insomnia, increased appetite. Increases infection risk."},
     # Antibiotics
-    "amoxicillin": {"class": "antibiotic", "notes": "Complete course. Check penicillin allergy."},
-    "clarithromycin": {"class": "antibiotic", "notes": "Many interactions. Avoid with statins."},
-    "ciprofloxacin": {"class": "antibiotic", "notes": "Avoid dairy near dose. Tendon risk."},
+    "amoxicillin": {"class": "antibiotic", "notes": "Complete the full course. Check penicillin allergy. Can take with or without food. Avoid alcohol (may reduce effectiveness, increase side effects). May cause diarrhea."},
+    "clarithromycin": {"class": "antibiotic", "notes": "Many interactions - avoid with statins. Avoid alcohol. Complete the course. Take with or without food. May cause taste changes. Report severe diarrhea."},
+    "ciprofloxacin": {"class": "antibiotic", "notes": "Avoid dairy near dose (reduces absorption). Avoid alcohol. Tendon rupture risk - stop if tendon pain. Avoid antacids. Complete the course."},
     # Other common
-    "levothyroxine": {"class": "thyroid", "notes": "Take on empty stomach. Morning preferred."},
-    "alendronate": {"class": "bisphosphonate", "notes": "Take upright, empty stomach. Stay upright 30min."},
-    "codeine": {"class": "opioid", "notes": "May cause constipation. Sedation risk."},
-    "tramadol": {"class": "opioid", "notes": "Seizure risk. Serotonin syndrome with some drugs."},
+    "levothyroxine": {"class": "thyroid", "notes": "Take on empty stomach, 30-60 min before food. Morning preferred. Avoid alcohol excess. Coffee may reduce absorption. Regular blood tests needed. Do not stop suddenly."},
+    "alendronate": {"class": "bisphosphonate", "notes": "Take upright, empty stomach, with full glass of water. Stay upright 30 min. Avoid alcohol. Avoid food/drink for 30 min after. Report jaw pain or thigh pain."},
+    "codeine": {"class": "opioid", "notes": "May cause constipation, drowsiness. Avoid alcohol (dangerous sedation, breathing depression). Addiction risk. Do not drive. Not for children under 12."},
+    "tramadol": {"class": "opioid", "notes": "Seizure risk. Serotonin syndrome with some drugs. Avoid alcohol (dangerous). May cause constipation, nausea. Addiction risk. Do not drive."},
 }
 
 INTERACTIONS = {
@@ -71,7 +71,6 @@ INTERACTIONS = {
     frozenset({"naproxen", "apixaban"}): "HIGH",
     frozenset({"clarithromycin", "simvastatin"}): "HIGH",
     frozenset({"clarithromycin", "atorvastatin"}): "HIGH",
-    frozenset({"tramadol", "tramadol"}): "HIGH",  # serotonin risk with other drugs, but self for demo
     # MODERATE
     frozenset({"ibuprofen", "aspirin"}): "MODERATE",
     frozenset({"simvastatin", "amlodipine"}): "MODERATE",
@@ -87,7 +86,6 @@ INTERACTIONS = {
     # LOW
     frozenset({"omeprazole", "warfarin"}): "LOW",
     frozenset({"lansoprazole", "warfarin"}): "LOW",
-    frozenset({"omeprazole", "clopidogrel"}): "LOW",
     frozenset({"levothyroxine", "omeprazole"}): "LOW",
     frozenset({"bisoprolol", "amlodipine"}): "LOW",
 }
