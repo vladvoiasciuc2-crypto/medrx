@@ -16,30 +16,80 @@ log = logging.getLogger("medrx")
 
 mcp = FastMCP("medrx-mvp")
 
-# ---- Toy dataset (expanded for demo) ------------------------------------------------
+# ---- Toy dataset (32 common medications) -------------------------------------------
 DRUGS = {
+    # Analgesics / NSAIDs
     "ibuprofen": {"class": "NSAID", "notes": "Take with food. Avoid in kidney disease."},
-    "warfarin": {"class": "anticoagulant", "notes": "Needs INR monitoring. Avoid vitamin K foods."},
     "paracetamol": {"class": "analgesic", "notes": "Avoid alcohol. Max 4g/day."},
     "aspirin": {"class": "NSAID", "notes": "Low dose for heart. High dose for pain."},
+    "naproxen": {"class": "NSAID", "notes": "Take with food. Longer acting than ibuprofen."},
+    "diclofenac": {"class": "NSAID", "notes": "Topical or oral. Cardiac risk with long-term use."},
+    # Anticoagulants
+    "warfarin": {"class": "anticoagulant", "notes": "Needs INR monitoring. Avoid vitamin K foods."},
+    "rivaroxaban": {"class": "anticoagulant", "notes": "Take with food. No routine monitoring."},
+    "apixaban": {"class": "anticoagulant", "notes": "Twice daily. No routine monitoring."},
+    # GI / PPI
     "omeprazole": {"class": "PPI", "notes": "Take before meals. Long-term use caution."},
+    "lansoprazole": {"class": "PPI", "notes": "Take before breakfast. Similar to omeprazole."},
+    "ranitidine": {"class": "H2 blocker", "notes": "For heartburn. Less potent than PPIs."},
+    # Diabetes
     "metformin": {"class": "antidiabetic", "notes": "Take with meals. Monitor kidney function."},
+    "gliclazide": {"class": "sulfonylurea", "notes": "May cause hypoglycemia. Take with food."},
+    "sitagliptin": {"class": "DPP-4 inhibitor", "notes": "Once daily. Low hypoglycemia risk."},
+    # Cardiovascular
     "amlodipine": {"class": "calcium blocker", "notes": "For blood pressure. May cause ankle swelling."},
     "simvastatin": {"class": "statin", "notes": "Take at night. Avoid grapefruit."},
+    "atorvastatin": {"class": "statin", "notes": "Any time of day. Stronger than simvastatin."},
     "ramipril": {"class": "ACE inhibitor", "notes": "For blood pressure. Dry cough possible."},
+    "losartan": {"class": "ARB", "notes": "Alternative to ACE inhibitors. Less cough."},
+    "bisoprolol": {"class": "beta blocker", "notes": "For heart rate and BP. Do not stop suddenly."},
     "furosemide": {"class": "diuretic", "notes": "Take in morning. Monitor electrolytes."},
+    "spironolactone": {"class": "diuretic", "notes": "Potassium-sparing. Monitor potassium."},
+    "digoxin": {"class": "cardiac glycoside", "notes": "Narrow therapeutic index. Monitor levels."},
+    # Steroids
     "prednisolone": {"class": "corticosteroid", "notes": "Taper dose. Take with food."},
+    "dexamethasone": {"class": "corticosteroid", "notes": "Potent. Used in severe inflammation."},
+    # Antibiotics
     "amoxicillin": {"class": "antibiotic", "notes": "Complete course. Check penicillin allergy."},
+    "clarithromycin": {"class": "antibiotic", "notes": "Many interactions. Avoid with statins."},
+    "ciprofloxacin": {"class": "antibiotic", "notes": "Avoid dairy near dose. Tendon risk."},
+    # Other common
+    "levothyroxine": {"class": "thyroid", "notes": "Take on empty stomach. Morning preferred."},
+    "alendronate": {"class": "bisphosphonate", "notes": "Take upright, empty stomach. Stay upright 30min."},
+    "codeine": {"class": "opioid", "notes": "May cause constipation. Sedation risk."},
+    "tramadol": {"class": "opioid", "notes": "Seizure risk. Serotonin syndrome with some drugs."},
 }
 
 INTERACTIONS = {
+    # HIGH - bleeding risk with anticoagulants
     frozenset({"ibuprofen", "warfarin"}): "HIGH",
     frozenset({"aspirin", "warfarin"}): "HIGH",
+    frozenset({"naproxen", "warfarin"}): "HIGH",
+    frozenset({"diclofenac", "warfarin"}): "HIGH",
+    frozenset({"ibuprofen", "rivaroxaban"}): "HIGH",
+    frozenset({"aspirin", "rivaroxaban"}): "HIGH",
+    frozenset({"naproxen", "apixaban"}): "HIGH",
+    frozenset({"clarithromycin", "simvastatin"}): "HIGH",
+    frozenset({"clarithromycin", "atorvastatin"}): "HIGH",
+    frozenset({"tramadol", "tramadol"}): "HIGH",  # serotonin risk with other drugs, but self for demo
+    # MODERATE
     frozenset({"ibuprofen", "aspirin"}): "MODERATE",
     frozenset({"simvastatin", "amlodipine"}): "MODERATE",
+    frozenset({"atorvastatin", "amlodipine"}): "MODERATE",
     frozenset({"metformin", "furosemide"}): "MODERATE",
     frozenset({"ramipril", "furosemide"}): "MODERATE",
+    frozenset({"ramipril", "spironolactone"}): "MODERATE",
+    frozenset({"losartan", "spironolactone"}): "MODERATE",
+    frozenset({"digoxin", "furosemide"}): "MODERATE",
+    frozenset({"ciprofloxacin", "warfarin"}): "MODERATE",
+    frozenset({"prednisolone", "ibuprofen"}): "MODERATE",
+    frozenset({"gliclazide", "clarithromycin"}): "MODERATE",
+    # LOW
     frozenset({"omeprazole", "warfarin"}): "LOW",
+    frozenset({"lansoprazole", "warfarin"}): "LOW",
+    frozenset({"omeprazole", "clopidogrel"}): "LOW",
+    frozenset({"levothyroxine", "omeprazole"}): "LOW",
+    frozenset({"bisoprolol", "amlodipine"}): "LOW",
 }
 
 # ---- Guardrail limits ---------------------------------------------------------------
