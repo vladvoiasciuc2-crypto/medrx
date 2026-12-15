@@ -61,6 +61,7 @@
       text-decoration: none;
       font-size: 13px;
       border-left: 3px solid transparent;
+      cursor: pointer;
     }
     .nav-item:hover { background: #2a4a4a; color: #fff; }
     .nav-item.active {
@@ -69,6 +70,8 @@
       border-left-color: #4dd0c8;
     }
     .main { flex: 1; padding: 20px; }
+    .view { display: none; }
+    .view.active { display: block; }
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -137,9 +140,9 @@
     .actions { display: none; gap: 6px; margin-top: 8px; }
     .actions.show { display: flex; }
     .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
-    .history { max-height: 160px; overflow-y: auto; }
+    .history { max-height: 300px; overflow-y: auto; }
     .history-item {
-      padding: 6px 0;
+      padding: 8px 0;
       border-bottom: 1px solid #eee;
       font-size: 12px;
     }
@@ -161,45 +164,51 @@
           <div class="logo-sub">Clinical Tool</div>
         </div>
       </div>
-      <a class="nav-item active" href="#">Interaction Check</a>
-      <a class="nav-item" href="#">Leaflet Lookup</a>
-      <a class="nav-item" href="#">History</a>
+      <div class="nav-item active" onclick="showView('check')">Interaction Check</div>
+      <div class="nav-item" onclick="showView('leaflet')">Leaflet Lookup</div>
+      <div class="nav-item" onclick="showView('history')">History</div>
     </aside>
     <main class="main">
-      <div class="panel">
-        <div class="panel-header">Check Interaction</div>
-        <div class="panel-body">
-          <label>Drugs (space-separated)</label>
-          <div class="row">
-            <input id="drugs" placeholder="warfarin paracetamol">
-            <button id="checkBtn" onclick="check()">Check</button>
-          </div>
-          <div id="checkResult" class="result"><span class="meta">—</span></div>
-          <div id="actions" class="actions">
-            <button onclick="approve()">Approve</button>
-            <button class="outline" onclick="reject()">Reject</button>
-            <button class="outline" onclick="save()">Save</button>
+      <div id="view-check" class="view active">
+        <div class="panel">
+          <div class="panel-header">Check Interaction</div>
+          <div class="panel-body">
+            <label>Drugs (space-separated)</label>
+            <div class="row">
+              <input id="drugs" placeholder="warfarin paracetamol">
+              <button id="checkBtn" onclick="check()">Check</button>
+            </div>
+            <div id="checkResult" class="result"><span class="meta">—</span></div>
+            <div id="actions" class="actions">
+              <button onclick="approve()">Approve</button>
+              <button class="outline" onclick="reject()">Reject</button>
+              <button class="outline" onclick="save()">Save</button>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="panel-header">Ask Leaflet</div>
-        <div class="panel-body">
-          <label>Drug</label>
-          <input id="drug" placeholder="warfarin" style="margin-bottom:8px">
-          <label>Question</label>
-          <div class="row">
-            <input id="question" placeholder="What is it for?">
-            <button id="askBtn" onclick="ask()">Ask</button>
+      <div id="view-leaflet" class="view">
+        <div class="panel">
+          <div class="panel-header">Ask Leaflet</div>
+          <div class="panel-body">
+            <label>Drug</label>
+            <input id="drug" placeholder="warfarin" style="margin-bottom:8px">
+            <label>Question</label>
+            <div class="row">
+              <input id="question" placeholder="What is it for?">
+              <button id="askBtn" onclick="ask()">Ask</button>
+            </div>
+            <div id="askResult" class="result"><span class="meta">—</span></div>
           </div>
-          <div id="askResult" class="result"><span class="meta">—</span></div>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="panel-header">Recent</div>
-        <div class="panel-body history" id="history"></div>
+      <div id="view-history" class="view">
+        <div class="panel">
+          <div class="panel-header">Recent Activity</div>
+          <div class="panel-body history" id="history"></div>
+        </div>
       </div>
 
       <p class="foot">Teaching prototype. Toy data. Not medical advice.</p>
@@ -210,6 +219,13 @@
     let lastId = null;
     const history = [];
     const API = "http://127.0.0.1:8765";
+
+    function showView(name) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+      document.getElementById("view-" + name).classList.add("active");
+      document.querySelector(`.nav-item[onclick*="${name}"]`).classList.add("active");
+    }
 
     function statusHtml(s) {
       const m = {
@@ -223,8 +239,8 @@
 
     function addHistory(text) {
       history.unshift(text);
-      if (history.length > 8) history.pop();
-      document.getElementById("history").innerHTML = history.map(h=>`<div class="history-item">${h}</div>`).join("") || "<span class='meta'>No checks yet</span>";
+      if (history.length > 20) history.pop();
+      document.getElementById("history").innerHTML = history.map(h=>`<div class="history-item">${h}</div>`).join("") || "<span class='meta'>No activity yet</span>";
     }
 
     function renderCheck(d) {
