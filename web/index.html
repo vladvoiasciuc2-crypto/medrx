@@ -153,7 +153,7 @@
     .tag .remove:hover { opacity: 1; }
     .count { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
     .count.warn { color: var(--warn); }
-    .result { margin-top: 10px; }
+    .result { margin-top: 10px; padding: 10px; background: #fafafa; border-radius: 3px; }
     .status {
       display: inline-block;
       padding: 2px 6px;
@@ -176,6 +176,18 @@
       font-size: 12px;
     }
     .history-item:last-child { border-bottom: none; }
+    .patient-bar {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .patient-bar label { margin: 0; font-size: 12px; }
+    .patient-bar input { width: 200px; }
     .foot {
       margin-top: 16px;
       font-size: 10px;
@@ -198,23 +210,28 @@
       <div class="nav-item" onclick="showView('history')">History</div>
     </aside>
     <main class="main">
+      <div class="patient-bar">
+        <label>Patient:</label>
+        <input id="patientName" placeholder="Enter patient name" value="Demo Patient">
+      </div>
+
       <div id="view-check" class="view active">
         <div class="panel">
-          <div class="panel-header">Check Interaction</div>
+          <div class="panel-header">Prescription Review</div>
           <div class="panel-body">
-            <label>Add drugs (max 10)</label>
+            <label>Add medications (max 10)</label>
             <div class="row">
-              <input id="drugInput" placeholder="Type drug name and press Enter or Add">
+              <input id="drugInput" placeholder="Type medication and press Enter or Add">
               <button class="small" onclick="addDrug()">Add</button>
             </div>
             <div id="drugTags" class="tags"></div>
             <div id="drugCount" class="count">0 / 10</div>
-            <button id="checkBtn" onclick="check()" style="margin-top:4px">Check Interaction</button>
-            <div id="checkResult" class="result"><span class="meta">—</span></div>
+            <button id="checkBtn" onclick="check()" style="margin-top:4px">Review Prescription</button>
+            <div id="checkResult" class="result"><span class="meta">Add medications and click Review</span></div>
             <div id="actions" class="actions">
               <button onclick="approve()">Approve</button>
               <button class="outline" onclick="reject()">Reject</button>
-              <button class="outline" onclick="save()">Save</button>
+              <button class="outline" onclick="save()">Save to Record</button>
             </div>
           </div>
         </div>
@@ -222,23 +239,23 @@
 
       <div id="view-leaflet" class="view">
         <div class="panel">
-          <div class="panel-header">Ask Leaflet</div>
+          <div class="panel-header">Leaflet Information</div>
           <div class="panel-body">
-            <label>Drug</label>
+            <label>Medication</label>
             <input id="drug" placeholder="warfarin" style="margin-bottom:8px">
             <label>Question</label>
             <div class="row">
               <input id="question" placeholder="What is it for?">
               <button id="askBtn" onclick="ask()">Ask</button>
             </div>
-            <div id="askResult" class="result"><span class="meta">—</span></div>
+            <div id="askResult" class="result"><span class="meta">Enter a medication and question</span></div>
           </div>
         </div>
       </div>
 
       <div id="view-history" class="view">
         <div class="panel">
-          <div class="panel-header">Recent Activity</div>
+          <div class="panel-header">Activity Log</div>
           <div class="panel-body history" id="history"></div>
         </div>
       </div>
@@ -300,7 +317,7 @@
     function statusHtml(s) {
       const m = {
         OK:["ok","OK"], APPROVED:["ok","Approved"], SAVED:["ok","Saved"],
-        PENDING_APPROVAL:["pending","Pending"], BLOCKED:["blocked","Blocked"],
+        PENDING_APPROVAL:["pending","Pending Review"], BLOCKED:["blocked","Blocked"],
         REFUSED:["refused","Refused"], REJECTED:["refused","Rejected"], DEGRADED:["pending","Degraded"]
       };
       const [c,l] = m[s]||["",s];
@@ -308,32 +325,36 @@
     }
 
     function addHistory(text) {
-      history.unshift(text);
+      const patient = document.getElementById("patientName").value || "Unknown";
+      history.unshift(`[${patient}] ${text}`);
       if (history.length > 20) history.pop();
       document.getElementById("history").innerHTML = history.map(h=>`<div class="history-item">${h}</div>`).join("") || "<span class='meta'>No activity yet</span>";
     }
 
     function renderCheck(d) {
       const el = document.getElementById("checkResult");
+      const patient = document.getElementById("patientName").value || "Unknown";
       let h = statusHtml(d.status);
+      h += `<div style="font-size:11px;color:var(--muted);margin-bottom:4px">Patient: ${patient}</div>`;
       if (d.high_interactions?.length)
-        h += `<div style="color:var(--bad);font-size:11px;margin:4px 0">HIGH: ${d.high_interactions.map(p=>p.join("+")).join(", ")}</div>`;
+        h += `<div style="color:var(--bad);font-size:11px;margin:4px 0">HIGH interaction: ${d.high_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
       if (d.reason) h += `<div>${d.reason}</div>`;
-      if (d.proposal_id) h += `<div class="meta">${d.proposal_id}</div>`;
+      if (d.proposal_id) h += `<div class="meta">Ref: ${d.proposal_id}</div>`;
       el.innerHTML = h || "<span class='meta'>—</span>";
       lastId = d.proposal_id || null;
       document.getElementById("actions").classList.toggle("show", !!lastId && d.status==="PENDING_APPROVAL");
-      if (d.status) addHistory(`Check: ${d.drugs?.join(", ")||"?"} → ${d.status}`);
+      if (d.status) addHistory(`Review: ${d.drugs?.join(", ")||"?"} → ${d.status}`);
     }
 
     function renderAsk(d) {
       const el = document.getElementById("askResult");
       let h = statusHtml(d.status);
-      if (d.answer) h += `<div>${d.answer}</div>`;
+      if (d.answer) h += `<div style="margin-top:4px">${d.answer}</div>`;
       if (d.reason) h += `<div>${d.reason}</div>`;
-      if (d.source) h += `<div class="meta">${d.source}</div>`;
+      if (d.source) h += `<div class="meta">Source: ${d.source}</div>`;
+      if (d.disclaimer) h += `<div class="meta">${d.disclaimer}</div>`;
       el.innerHTML = h || "<span class='meta'>—</span>";
-      if (d.status) addHistory(`Ask: ${d.status}`);
+      if (d.status) addHistory(`Leaflet: ${d.status}`);
     }
 
     async function check() {
