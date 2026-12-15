@@ -265,9 +265,9 @@
             <button id="checkBtn" onclick="check()" style="margin-top:4px">Review Prescription</button>
             <div id="checkResult" class="result"><span class="meta">Add medications and click Review</span></div>
             <div id="actions" class="actions">
-              <button onclick="approve()">Approve</button>
-              <button class="outline" onclick="reject()">Reject</button>
-              <button class="outline" onclick="save()">Save</button>
+              <button id="approveBtn" onclick="approve()">Approve</button>
+              <button id="rejectBtn" class="outline" onclick="reject()">Reject</button>
+              <button id="saveBtn" class="outline" onclick="save()">Save</button>
             </div>
           </div>
         </div>
@@ -326,6 +326,11 @@
     const leafletInput = document.getElementById("drug");
     const leafletSuggestionsEl = document.getElementById("leafletSuggestions");
 
+    function escapeHtml(s) {
+      if (!s) return "";
+      return String(s).replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">").replace(/"/g, """);
+    }
+
     input.addEventListener("input", () => {
       const val = input.value.trim().toLowerCase();
       selectedIndex = -1;
@@ -339,7 +344,7 @@
         return;
       }
       suggestionsEl.innerHTML = matches.map((d, i) =>
-        `<div class="suggestion" data-drug="${d}" onmouseenter="selectedIndex=${i}" onclick="selectSuggestion('${d}')">${highlight(d, val)}</div>`
+        `<div class="suggestion" data-drug="${escapeHtml(d)}" onmouseenter="selectedIndex=${i}" onclick="selectSuggestion('${escapeHtml(d)}')">${highlight(d, val)}</div>`
       ).join("");
       suggestionsEl.classList.add("show");
     });
@@ -379,7 +384,7 @@
         return;
       }
       leafletSuggestionsEl.innerHTML = matches.map((d, i) =>
-        `<div class="suggestion" data-drug="${d}" onmouseenter="leafletSelectedIndex=${i}" onclick="selectLeafletSuggestion('${d}')">${highlight(d, val)}</div>`
+        `<div class="suggestion" data-drug="${escapeHtml(d)}" onmouseenter="leafletSelectedIndex=${i}" onclick="selectLeafletSuggestion('${escapeHtml(d)}')">${highlight(d, val)}</div>`
       ).join("");
       leafletSuggestionsEl.classList.add("show");
     });
@@ -412,7 +417,8 @@
     });
 
     function highlight(text, query) {
-      return text.replace(new RegExp(`^(${query})`, "i"), "<mark>$1</mark>");
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return escapeHtml(text).replace(new RegExp(`^(${escaped})`, "i"), "<mark>$1</mark>");
     }
 
     function updateActive(items, idx) {
@@ -456,7 +462,7 @@
 
     function renderTags() {
       document.getElementById("drugTags").innerHTML = drugs.map(d =>
-        `<span class="tag">${d}<span class="remove" onclick="removeDrug('${d}')">×</span></span>`
+        `<span class="tag">${escapeHtml(d)}<span class="remove" onclick="removeDrug('${escapeHtml(d)}')">×</span></span>`
       ).join("");
       const countEl = document.getElementById("drugCount");
       countEl.textContent = `${drugs.length} / ${MAX_DRUGS}`;
@@ -477,7 +483,7 @@
         REFUSED:["refused","Refused"], REJECTED:["refused","Rejected"], DEGRADED:["pending","Degraded"]
       };
       const [c,l] = m[s]||["",s];
-      return c ? `<span class="status ${c}">${l}</span>` : "";
+      return c ? `<span class="status ${c}">${escapeHtml(l)}</span>` : "";
     }
 
     function addHistory(text) {
@@ -496,7 +502,7 @@
       }
       el.innerHTML = history.map((h, i) => {
         const match = !q || h.text.toLowerCase().includes(q);
-        return `<div class="history-item${match ? "" : " hidden"}" data-idx="${i}">${h.text}</div>`;
+        return `<div class="history-item${match ? "" : " hidden"}" data-idx="${i}">${escapeHtml(h.text)}</div>`;
       }).join("");
     }
 
@@ -521,30 +527,50 @@
       URL.revokeObjectURL(url);
     }
 
+    function updateActions(status) {
+      const actions = document.getElementById("actions");
+      const approveBtn = document.getElementById("approveBtn");
+      const rejectBtn = document.getElementById("rejectBtn");
+      const saveBtn = document.getElementById("saveBtn");
+      if (status === "PENDING_APPROVAL") {
+        actions.classList.add("show");
+        approveBtn.style.display = "";
+        rejectBtn.style.display = "";
+        saveBtn.style.display = "none";
+      } else if (status === "APPROVED") {
+        actions.classList.add("show");
+        approveBtn.style.display = "none";
+        rejectBtn.style.display = "none";
+        saveBtn.style.display = "";
+      } else {
+        actions.classList.remove("show");
+      }
+    }
+
     function renderCheck(d) {
       const el = document.getElementById("checkResult");
       let h = statusHtml(d.status);
       if (d.high_interactions?.length)
-        h += `<div class="ix high">HIGH: ${d.high_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
+        h += `<div class="ix high">HIGH: ${d.high_interactions.map(p=>p.map(escapeHtml).join(" + ")).join(", ")}</div>`;
       if (d.moderate_interactions?.length)
-        h += `<div class="ix mod">MODERATE: ${d.moderate_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
+        h += `<div class="ix mod">MODERATE: ${d.moderate_interactions.map(p=>p.map(escapeHtml).join(" + ")).join(", ")}</div>`;
       if (d.low_interactions?.length)
-        h += `<div class="ix low">LOW: ${d.low_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
-      if (d.reason) h += `<div>${d.reason}</div>`;
-      if (d.proposal_id) h += `<div class="meta">Ref: ${d.proposal_id}</div>`;
+        h += `<div class="ix low">LOW: ${d.low_interactions.map(p=>p.map(escapeHtml).join(" + ")).join(", ")}</div>`;
+      if (d.reason) h += `<div>${escapeHtml(d.reason)}</div>`;
+      if (d.proposal_id) h += `<div class="meta">Ref: ${escapeHtml(d.proposal_id)}</div>`;
       el.innerHTML = h || "<span class='meta'>—</span>";
       lastId = d.proposal_id || null;
-      document.getElementById("actions").classList.toggle("show", !!lastId && d.status==="PENDING_APPROVAL");
+      updateActions(d.status);
       if (d.status) addHistory(`Review: ${d.drugs?.join(", ")||"?"} → ${d.status}`);
     }
 
     function renderAsk(d) {
       const el = document.getElementById("askResult");
       let h = statusHtml(d.status);
-      if (d.answer) h += `<div style="margin-top:4px">${d.answer}</div>`;
-      if (d.reason) h += `<div>${d.reason}</div>`;
-      if (d.source) h += `<div class="meta">Source: ${d.source}</div>`;
-      if (d.disclaimer) h += `<div class="meta">${d.disclaimer}</div>`;
+      if (d.answer) h += `<div style="margin-top:4px">${escapeHtml(d.answer)}</div>`;
+      if (d.reason) h += `<div>${escapeHtml(d.reason)}</div>`;
+      if (d.source) h += `<div class="meta">Source: ${escapeHtml(d.source)}</div>`;
+      if (d.disclaimer) h += `<div class="meta">${escapeHtml(d.disclaimer)}</div>`;
       el.innerHTML = h || "<span class='meta'>—</span>";
       if (d.status) addHistory(`Leaflet: ${d.status}`);
     }
@@ -558,7 +584,7 @@
         const r = await fetch(API+"/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({drugs:toCheck})}).then(r=>r.json());
         renderCheck(r);
         clearDrugs();
-      } catch(e) { document.getElementById("checkResult").innerHTML = `<span class="status refused">Error</span><div>${e.message}</div>`; }
+      } catch(e) { document.getElementById("checkResult").innerHTML = `<span class="status refused">Error</span><div>${escapeHtml(e.message)}</div>`; }
       b.disabled = false;
     }
 
@@ -571,7 +597,7 @@
       try {
         const r = await fetch(API+"/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({drug,question:q})}).then(r=>r.json());
         renderAsk(r);
-      } catch(e) { document.getElementById("askResult").innerHTML = `<span class="status refused">Error</span><div>${e.message}</div>`; }
+      } catch(e) { document.getElementById("askResult").innerHTML = `<span class="status refused">Error</span><div>${escapeHtml(e.message)}</div>`; }
       b.disabled = false;
     }
 
