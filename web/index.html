@@ -106,6 +106,7 @@
       background: #fff;
     }
     input:focus { outline: none; border-color: var(--accent); }
+    .input-wrap { position: relative; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; position: relative; }
     .row input { flex: 1; }
     button {
@@ -196,7 +197,7 @@
       position: absolute;
       top: 100%;
       left: 0;
-      right: 60px;
+      right: 0;
       background: #fff;
       border: 1px solid var(--border);
       border-radius: 3px;
@@ -265,7 +266,10 @@
           <div class="panel-header">Leaflet Information</div>
           <div class="panel-body">
             <label>Medication</label>
-            <input id="drug" placeholder="warfarin" style="margin-bottom:8px">
+            <div class="input-wrap">
+              <input id="drug" placeholder="Type to search..." autocomplete="off" style="margin-bottom:8px">
+              <div id="leafletSuggestions" class="suggestions"></div>
+            </div>
             <label>Question</label>
             <div class="row">
               <input id="question" placeholder="What is it for?">
@@ -295,10 +299,14 @@
     const MAX_DRUGS = 10;
     const API = "http://127.0.0.1:8765";
     let selectedIndex = -1;
+    let leafletSelectedIndex = -1;
 
     const input = document.getElementById("drugInput");
     const suggestionsEl = document.getElementById("suggestions");
+    const leafletInput = document.getElementById("drug");
+    const leafletSuggestionsEl = document.getElementById("leafletSuggestions");
 
+    // Autocomplete for prescription check
     input.addEventListener("input", () => {
       const val = input.value.trim().toLowerCase();
       selectedIndex = -1;
@@ -322,11 +330,11 @@
       if (e.key === "ArrowDown") {
         e.preventDefault();
         selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
-        updateActive(items);
+        updateActive(items, selectedIndex);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         selectedIndex = Math.max(selectedIndex - 1, 0);
-        updateActive(items);
+        updateActive(items, selectedIndex);
       } else if (e.key === "Enter") {
         e.preventDefault();
         if (selectedIndex >= 0 && items[selectedIndex]) {
@@ -339,22 +347,70 @@
       }
     });
 
+    // Autocomplete for leaflet lookup
+    leafletInput.addEventListener("input", () => {
+      const val = leafletInput.value.trim().toLowerCase();
+      leafletSelectedIndex = -1;
+      if (!val) {
+        leafletSuggestionsEl.classList.remove("show");
+        return;
+      }
+      const matches = AVAILABLE_DRUGS.filter(d => d.startsWith(val));
+      if (!matches.length) {
+        leafletSuggestionsEl.classList.remove("show");
+        return;
+      }
+      leafletSuggestionsEl.innerHTML = matches.map((d, i) =>
+        `<div class="suggestion" data-drug="${d}" onmouseenter="leafletSelectedIndex=${i}" onclick="selectLeafletSuggestion('${d}')">${highlight(d, val)}</div>`
+      ).join("");
+      leafletSuggestionsEl.classList.add("show");
+    });
+
+    leafletInput.addEventListener("keydown", e => {
+      const items = leafletSuggestionsEl.querySelectorAll(".suggestion");
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        leafletSelectedIndex = Math.min(leafletSelectedIndex + 1, items.length - 1);
+        updateActive(items, leafletSelectedIndex);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        leafletSelectedIndex = Math.max(leafletSelectedIndex - 1, 0);
+        updateActive(items, leafletSelectedIndex);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (leafletSelectedIndex >= 0 && items[leafletSelectedIndex]) {
+          selectLeafletSuggestion(items[leafletSelectedIndex].dataset.drug);
+        }
+      } else if (e.key === "Escape") {
+        leafletSuggestionsEl.classList.remove("show");
+      }
+    });
+
     document.addEventListener("click", e => {
-      if (!e.target.closest(".row")) suggestionsEl.classList.remove("show");
+      if (!e.target.closest(".row") && !e.target.closest(".input-wrap")) {
+        suggestionsEl.classList.remove("show");
+        leafletSuggestionsEl.classList.remove("show");
+      }
     });
 
     function highlight(text, query) {
       return text.replace(new RegExp(`^(${query})`, "i"), "<mark>$1</mark>");
     }
 
-    function updateActive(items) {
-      items.forEach((el, i) => el.classList.toggle("active", i === selectedIndex));
+    function updateActive(items, idx) {
+      items.forEach((el, i) => el.classList.toggle("active", i === idx));
     }
 
     function selectSuggestion(drug) {
       input.value = drug;
       suggestionsEl.classList.remove("show");
       addDrug();
+    }
+
+    function selectLeafletSuggestion(drug) {
+      leafletInput.value = drug;
+      leafletSuggestionsEl.classList.remove("show");
+      document.getElementById("question").focus();
     }
 
     function addDrug() {
