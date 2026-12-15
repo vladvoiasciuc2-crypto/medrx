@@ -329,10 +329,11 @@
     function escapeHtml(s) {
       if (!s) return "";
       return String(s)
-        .replace(/&/g, "&")
-        .replace(/</g, "<")
-        .replace(/>/g, ">")
-        .replace(/"/g, """);
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     input.addEventListener("input", () => {
@@ -463,14 +464,19 @@
       renderTags();
     }
 
+    function removeDrugAt(i) {
+      if (i >= 0 && i < drugs.length) drugs.splice(i, 1);
+      renderTags();
+    }
+
     function clearDrugs() {
       drugs.length = 0;
       renderTags();
     }
 
     function renderTags() {
-      document.getElementById("drugTags").innerHTML = drugs.map(d =>
-        `<span class="tag">${escapeHtml(d)}<span class="remove" onclick="removeDrug('${escapeHtml(d)}')">×</span></span>`
+      document.getElementById("drugTags").innerHTML = drugs.map((d, i) =>
+        `<span class="tag">${escapeHtml(d)}<span class="remove" onclick="removeDrugAt(${i})">×</span></span>`
       ).join("");
       const countEl = document.getElementById("drugCount");
       countEl.textContent = `${drugs.length} / ${MAX_DRUGS}`;
