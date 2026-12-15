@@ -176,18 +176,6 @@
       font-size: 12px;
     }
     .history-item:last-child { border-bottom: none; }
-    .patient-bar {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 10px 14px;
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .patient-bar label { margin: 0; font-size: 12px; }
-    .patient-bar input { width: 200px; }
     .foot {
       margin-top: 16px;
       font-size: 10px;
@@ -210,11 +198,6 @@
       <div class="nav-item" onclick="showView('history')">History</div>
     </aside>
     <main class="main">
-      <div class="patient-bar">
-        <label>Patient:</label>
-        <input id="patientName" placeholder="Enter patient name" value="Demo Patient">
-      </div>
-
       <div id="view-check" class="view active">
         <div class="panel">
           <div class="panel-header">Prescription Review</div>
@@ -231,7 +214,7 @@
             <div id="actions" class="actions">
               <button onclick="approve()">Approve</button>
               <button class="outline" onclick="reject()">Reject</button>
-              <button class="outline" onclick="save()">Save to Record</button>
+              <button class="outline" onclick="save()">Save</button>
             </div>
           </div>
         </div>
@@ -325,17 +308,14 @@
     }
 
     function addHistory(text) {
-      const patient = document.getElementById("patientName").value || "Unknown";
-      history.unshift(`[${patient}] ${text}`);
+      history.unshift(text);
       if (history.length > 20) history.pop();
       document.getElementById("history").innerHTML = history.map(h=>`<div class="history-item">${h}</div>`).join("") || "<span class='meta'>No activity yet</span>";
     }
 
     function renderCheck(d) {
       const el = document.getElementById("checkResult");
-      const patient = document.getElementById("patientName").value || "Unknown";
       let h = statusHtml(d.status);
-      h += `<div style="font-size:11px;color:var(--muted);margin-bottom:4px">Patient: ${patient}</div>`;
       if (d.high_interactions?.length)
         h += `<div style="color:var(--bad);font-size:11px;margin:4px 0">HIGH interaction: ${d.high_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
       if (d.reason) h += `<div>${d.reason}</div>`;
