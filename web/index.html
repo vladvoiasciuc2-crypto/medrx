@@ -19,6 +19,8 @@
       --warn-bg: #fff8e1;
       --bad: #c62828;
       --bad-bg: #ffebee;
+      --mod: #e65100;
+      --mod-bg: #fff3e0;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -169,6 +171,15 @@
     .actions { display: none; gap: 6px; margin-top: 8px; }
     .actions.show { display: flex; }
     .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .ix {
+      font-size: 11px;
+      margin: 4px 0;
+      padding: 4px 8px;
+      border-radius: 3px;
+    }
+    .ix.high { background: var(--bad-bg); color: var(--bad); }
+    .ix.mod { background: var(--mod-bg); color: var(--mod); }
+    .ix.low { background: #e3f2fd; color: #1565c0; }
     .history { max-height: 300px; overflow-y: auto; }
     .history-item {
       padding: 8px 0;
@@ -180,6 +191,11 @@
       margin-top: 16px;
       font-size: 10px;
       color: var(--muted);
+    }
+    .drug-list {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
     }
   </style>
 </head>
@@ -216,6 +232,7 @@
               <button class="outline" onclick="reject()">Reject</button>
               <button class="outline" onclick="save()">Save</button>
             </div>
+            <div class="drug-list">Available: ibuprofen, warfarin, paracetamol, aspirin, omeprazole, metformin, amlodipine, simvastatin, ramipril, furosemide, prednisolone, amoxicillin</div>
           </div>
         </div>
       </div>
@@ -317,7 +334,11 @@
       const el = document.getElementById("checkResult");
       let h = statusHtml(d.status);
       if (d.high_interactions?.length)
-        h += `<div style="color:var(--bad);font-size:11px;margin:4px 0">HIGH interaction: ${d.high_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
+        h += `<div class="ix high">HIGH: ${d.high_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
+      if (d.moderate_interactions?.length)
+        h += `<div class="ix mod">MODERATE: ${d.moderate_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
+      if (d.low_interactions?.length)
+        h += `<div class="ix low">LOW: ${d.low_interactions.map(p=>p.join(" + ")).join(", ")}</div>`;
       if (d.reason) h += `<div>${d.reason}</div>`;
       if (d.proposal_id) h += `<div class="meta">Ref: ${d.proposal_id}</div>`;
       el.innerHTML = h || "<span class='meta'>—</span>";
