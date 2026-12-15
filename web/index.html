@@ -132,7 +132,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 10px;
+      margin-bottom: 6px;
       min-height: 28px;
     }
     .tag {
@@ -151,6 +151,8 @@
       opacity: 0.6;
     }
     .tag .remove:hover { opacity: 1; }
+    .count { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    .count.warn { color: var(--warn); }
     .result { margin-top: 10px; }
     .status {
       display: inline-block;
@@ -200,13 +202,14 @@
         <div class="panel">
           <div class="panel-header">Check Interaction</div>
           <div class="panel-body">
-            <label>Add drugs</label>
+            <label>Add drugs (max 10)</label>
             <div class="row">
               <input id="drugInput" placeholder="Type drug name and press Enter or Add">
               <button class="small" onclick="addDrug()">Add</button>
             </div>
             <div id="drugTags" class="tags"></div>
-            <button id="checkBtn" onclick="check()" style="margin-top:8px">Check Interaction</button>
+            <div id="drugCount" class="count">0 / 10</div>
+            <button id="checkBtn" onclick="check()" style="margin-top:4px">Check Interaction</button>
             <div id="checkResult" class="result"><span class="meta">—</span></div>
             <div id="actions" class="actions">
               <button onclick="approve()">Approve</button>
@@ -248,6 +251,7 @@
     let lastId = null;
     const history = [];
     const drugs = [];
+    const MAX_DRUGS = 10;
     const API = "http://127.0.0.1:8765";
 
     document.getElementById("drugInput").addEventListener("keypress", e => {
@@ -255,6 +259,7 @@
     });
 
     function addDrug() {
+      if (drugs.length >= MAX_DRUGS) return;
       const input = document.getElementById("drugInput");
       const name = input.value.trim().toLowerCase();
       if (name && !drugs.includes(name)) {
@@ -271,10 +276,18 @@
       renderTags();
     }
 
+    function clearDrugs() {
+      drugs.length = 0;
+      renderTags();
+    }
+
     function renderTags() {
       document.getElementById("drugTags").innerHTML = drugs.map(d =>
         `<span class="tag">${d}<span class="remove" onclick="removeDrug('${d}')">×</span></span>`
       ).join("");
+      const countEl = document.getElementById("drugCount");
+      countEl.textContent = `${drugs.length} / ${MAX_DRUGS}`;
+      countEl.classList.toggle("warn", drugs.length >= MAX_DRUGS);
     }
 
     function showView(name) {
@@ -327,9 +340,11 @@
       if (!drugs.length) return;
       const b = document.getElementById("checkBtn");
       b.disabled = true;
+      const toCheck = [...drugs];
       try {
-        const r = await fetch(API+"/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({drugs})}).then(r=>r.json());
+        const r = await fetch(API+"/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({drugs:toCheck})}).then(r=>r.json());
         renderCheck(r);
+        clearDrugs();
       } catch(e) { document.getElementById("checkResult").innerHTML = `<span class="status refused">Error</span><div>${e.message}</div>`; }
       b.disabled = false;
     }
