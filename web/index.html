@@ -89,6 +89,9 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
       color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
     .panel-body { padding: 14px; }
     label {
@@ -181,13 +184,14 @@
     .ix.high { background: var(--bad-bg); color: var(--bad); }
     .ix.mod { background: var(--mod-bg); color: var(--mod); }
     .ix.low { background: #e3f2fd; color: #1565c0; }
-    .history { max-height: 300px; overflow-y: auto; }
+    .history { max-height: 350px; overflow-y: auto; }
     .history-item {
       padding: 8px 0;
       border-bottom: 1px solid #eee;
       font-size: 12px;
     }
     .history-item:last-child { border-bottom: none; }
+    .history-item.hidden { display: none; }
     .foot {
       margin-top: 16px;
       font-size: 10px;
@@ -220,6 +224,14 @@
       background: #fff3cd;
       padding: 0 2px;
       border-radius: 2px;
+    }
+    .history-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .history-controls input {
+      flex: 1;
     }
   </style>
 </head>
@@ -282,8 +294,16 @@
 
       <div id="view-history" class="view">
         <div class="panel">
-          <div class="panel-header">Activity Log</div>
-          <div class="panel-body history" id="history"></div>
+          <div class="panel-header">
+            <span>Activity Log</span>
+            <button class="small outline" onclick="exportCSV()">Export CSV</button>
+          </div>
+          <div class="panel-body">
+            <div class="history-controls">
+              <input id="historySearch" placeholder="Search history..." oninput="filterHistory()">
+            </div>
+            <div class="history" id="history"></div>
+          </div>
         </div>
       </div>
 
@@ -292,7 +312,7 @@
   </div>
 
   <script>
-    const AVAILABLE_DRUGS = ["ibuprofen", "warfarin", "paracetamol", "aspirin", "omeprazole", "metformin", "amlodipine", "simvastatin", "ramipril", "furosemide", "prednisolone", "amoxicillin"];
+    const AVAILABLE_DRUGS = ["ibuprofen", "paracetamol", "aspirin", "naproxen", "diclofenac", "warfarin", "rivaroxaban", "apixaban", "omeprazole", "lansoprazole", "ranitidine", "metformin", "gliclazide", "sitagliptin", "amlodipine", "simvastatin", "atorvastatin", "ramipril", "losartan", "bisoprolol", "furosemide", "spironolactone", "digoxin", "prednisolone", "dexamethasone", "amoxicillin", "clarithromycin", "ciprofloxacin", "levothyroxine", "alendronate", "codeine", "tramadol"];
     let lastId = null;
     const history = [];
     const drugs = [];
@@ -306,7 +326,6 @@
     const leafletInput = document.getElementById("drug");
     const leafletSuggestionsEl = document.getElementById("leafletSuggestions");
 
-    // Autocomplete for prescription check
     input.addEventListener("input", () => {
       const val = input.value.trim().toLowerCase();
       selectedIndex = -1;
@@ -347,7 +366,6 @@
       }
     });
 
-    // Autocomplete for leaflet lookup
     leafletInput.addEventListener("input", () => {
       const val = leafletInput.value.trim().toLowerCase();
       leafletSelectedIndex = -1;
@@ -463,9 +481,44 @@
     }
 
     function addHistory(text) {
-      history.unshift(text);
-      if (history.length > 20) history.pop();
-      document.getElementById("history").innerHTML = history.map(h=>`<div class="history-item">${h}</div>`).join("") || "<span class='meta'>No activity yet</span>";
+      const entry = { text, time: new Date().toISOString() };
+      history.unshift(entry);
+      if (history.length > 50) history.pop();
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const q = document.getElementById("historySearch")?.value?.toLowerCase() || "";
+      const el = document.getElementById("history");
+      if (!history.length) {
+        el.innerHTML = "<span class='meta'>No activity yet</span>";
+        return;
+      }
+      el.innerHTML = history.map((h, i) => {
+        const match = !q || h.text.toLowerCase().includes(q);
+        return `<div class="history-item${match ? "" : " hidden"}" data-idx="${i}">${h.text}</div>`;
+      }).join("");
+    }
+
+    function filterHistory() {
+      renderHistory();
+    }
+
+    function exportCSV() {
+      if (!history.length) {
+        alert("No history to export");
+        return;
+      }
+      const rows = [["Timestamp", "Event"]];
+      history.forEach(h => rows.push([h.time, `"${h.text.replace(/"/g, '""')}"`]));
+      const csv = rows.map(r => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `medrx-history-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function renderCheck(d) {
