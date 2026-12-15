@@ -1,5 +1,6 @@
-"""MedRx Doctor MVP - guardrails around an LLM call and an approval gate (toy data, NOT medical advice).
-Lab 4 walking skeleton. Uses the same logic as Lab 3 guarded_server.py."""
+"""MedRx Doctor MVP - guardrails around an LLM call and an approval gate.
+Toy data for teaching. NOT medical advice.
+"""
 import logging
 import os
 import random
@@ -15,22 +16,40 @@ log = logging.getLogger("medrx")
 
 mcp = FastMCP("medrx-mvp")
 
-# ---- Toy data (same as Lab 1 / Lab 3) ------------------------------------------------
+# ---- Toy dataset (expanded for demo) ------------------------------------------------
 DRUGS = {
-    "ibuprofen": {"class": "NSAID", "notes": "Take with food."},
-    "warfarin": {"class": "anticoagulant", "notes": "Needs INR monitoring."},
-    "paracetamol": {"class": "analgesic", "notes": "Avoid alcohol."},
+    "ibuprofen": {"class": "NSAID", "notes": "Take with food. Avoid in kidney disease."},
+    "warfarin": {"class": "anticoagulant", "notes": "Needs INR monitoring. Avoid vitamin K foods."},
+    "paracetamol": {"class": "analgesic", "notes": "Avoid alcohol. Max 4g/day."},
+    "aspirin": {"class": "NSAID", "notes": "Low dose for heart. High dose for pain."},
+    "omeprazole": {"class": "PPI", "notes": "Take before meals. Long-term use caution."},
+    "metformin": {"class": "antidiabetic", "notes": "Take with meals. Monitor kidney function."},
+    "amlodipine": {"class": "calcium blocker", "notes": "For blood pressure. May cause ankle swelling."},
+    "simvastatin": {"class": "statin", "notes": "Take at night. Avoid grapefruit."},
+    "ramipril": {"class": "ACE inhibitor", "notes": "For blood pressure. Dry cough possible."},
+    "furosemide": {"class": "diuretic", "notes": "Take in morning. Monitor electrolytes."},
+    "prednisolone": {"class": "corticosteroid", "notes": "Taper dose. Take with food."},
+    "amoxicillin": {"class": "antibiotic", "notes": "Complete course. Check penicillin allergy."},
 }
-INTERACTIONS = {frozenset({"ibuprofen", "warfarin"}): "HIGH"}
 
-# ---- Guardrail limits (aligned with Lab 3 / Spec v1.2) ------------------------------
+INTERACTIONS = {
+    frozenset({"ibuprofen", "warfarin"}): "HIGH",
+    frozenset({"aspirin", "warfarin"}): "HIGH",
+    frozenset({"ibuprofen", "aspirin"}): "MODERATE",
+    frozenset({"simvastatin", "amlodipine"}): "MODERATE",
+    frozenset({"metformin", "furosemide"}): "MODERATE",
+    frozenset({"ramipril", "furosemide"}): "MODERATE",
+    frozenset({"omeprazole", "warfarin"}): "LOW",
+}
+
+# ---- Guardrail limits ---------------------------------------------------------------
 MAX_ATTEMPTS = 3
 BASE_DELAY_S = 1.0
 MAX_DELAY_S = 8.0
 TIMEOUT_S = 30
 CB_THRESHOLD = 3
 CB_COOLDOWN_S = 60
-MAX_DRUGS_PER_PROPOSAL = 10   # GR-09 / FR-12
+MAX_DRUGS_PER_PROPOSAL = 10
 RETRYABLE = {429, 500, 502, 503, 504}
 SAFE_FALLBACK = ("The assistant is temporarily unavailable. Please read the leaflet section "
                  "directly or ask a pharmacist. (Teaching prototype - not medical advice.)")
@@ -115,7 +134,7 @@ def guarded_llm_call(prompt: str) -> str:
 
 @mcp.tool
 def ask_leaflet(drug: str, question: str) -> dict:
-    """Answer a question about ONE known drug, using only its leaflet text (toy dataset)."""
+    """Answer a question about ONE known drug, using only its leaflet text."""
     name = drug.strip().lower()
     if name not in DRUGS:
         return {"status": "REFUSED", "reason": f"'{drug}' is not in the leaflet store."}
@@ -129,6 +148,12 @@ def ask_leaflet(drug: str, question: str) -> dict:
         return {"status": "DEGRADED", "answer": SAFE_FALLBACK}
     return {"status": "OK", "answer": answer, "source": f"drug://{name}/leaflet",
             "disclaimer": "Teaching prototype - not medical advice."}
+
+
+@mcp.tool
+def list_drugs() -> dict:
+    """Return the list of known drugs in the dataset."""
+    return {"drugs": list(DRUGS.keys()), "count": len(DRUGS)}
 
 
 PROPOSALS: dict[str, dict] = {}
@@ -146,9 +171,15 @@ def propose_schedule(drugs: list[str]) -> dict:
         return {"status": "REFUSED", "reason": f"unknown drug(s): {unknown}"}
     high = [sorted(pair) for pair, level in INTERACTIONS.items()
             if level == "HIGH" and pair <= set(names)]
+    moderate = [sorted(pair) for pair, level in INTERACTIONS.items()
+                if level == "MODERATE" and pair <= set(names)]
+    low = [sorted(pair) for pair, level in INTERACTIONS.items()
+           if level == "LOW" and pair <= set(names)]
     pid = uuid.uuid4().hex[:8]
-    PROPOSALS[pid] = {"drugs": names, "status": "BLOCKED" if high else "PENDING_APPROVAL",
-                      "high_interactions": high}
+    status = "BLOCKED" if high else "PENDING_APPROVAL"
+    PROPOSALS[pid] = {"drugs": names, "status": status,
+                      "high_interactions": high, "moderate_interactions": moderate,
+                      "low_interactions": low}
     return {"proposal_id": pid, **PROPOSALS[pid]}
 
 
