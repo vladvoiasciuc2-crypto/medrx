@@ -74,16 +74,37 @@ python tests/full_test.py
 - Antibiotics: amoxicillin, clarithromycin, ciprofloxacin
 - Others: omeprazole, prednisolone, levothyroxine, codeine, tramadol
 
-Key interactions:
-- HIGH: NSAIDs + anticoagulants, clarithromycin + statins
-- MODERATE: ibuprofen+aspirin, statins+amlodipine, ACE inhibitors+diuretics
+51 interaction pairs (17 HIGH, 30 MODERATE, 4 LOW), each with a short risk description:
+- HIGH: NSAIDs + anticoagulants, anticoagulant + anticoagulant, clarithromycin + statins
+- MODERATE: NSAIDs + ACE inhibitors/ARBs/diuretics, ibuprofen+aspirin, statins+amlodipine,
+  ACE inhibitors+diuretics, clarithromycin/prednisolone + warfarin, codeine+tramadol
 - LOW: PPIs + warfarin
+
+Aspirin is classed as an NSAID in the dataset, so it is included in the NSAID rules.
 
 ### Features
 
-- Autocomplete for drug entry
-- History with search
+- Autocomplete for drug entry (drug list loaded from `GET /drugs`, built-in list as fallback)
+- Risk description next to every interacting pair
+- "Guardrails applied" panel showing which rule decided each result
+- Duplicate drugs refused; same-class warning for 2+ NSAIDs or 2+ anticoagulants
+- History with search; click a history item to restore a proposal
 - CSV export of activity log
+- "Run demo" button: walks through HIGH blocked -> MODERATE pending -> leaflet question -> history restore
+
+### HTTP API (web_server.py)
+
+| Method | Path | Body |
+|--------|------|------|
+| GET | `/drugs` | - |
+| GET | `/proposal/<id>` | - (404 if unknown) |
+| POST | `/propose` | `{"drugs": [...]}` |
+| POST | `/ask` | `{"drug": "...", "question": "..."}` |
+| POST | `/approve`, `/reject` | `{"proposal_id": "...", "approver": "doctor"}` |
+| POST | `/save` | `{"proposal_id": "..."}` |
+
+Bad requests get a JSON error (`{"status": "ERROR", "error": ...}`): 400 for malformed JSON,
+missing fields or invalid types, 404 for unknown routes.
 
 ### Integration status
 
