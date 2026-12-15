@@ -148,6 +148,13 @@ async def main() -> None:
               all(i["quote_verified"] is True and i["quote"] in i["section_text"] for i in ix))
         check("quotes and sections are labelled fictional", all(i.get("fictional") is True and i.get("fictional_notice") for i in ix))
 
+        # 20b. FR-04: one-sentence template summary; the short paragraph is the verbatim quote; full section available
+        hx = next(i for i in ix if i["level"] == "HIGH")
+        check("summary is one template sentence", hx.get("summary") == "HIGH interaction between aspirin and warfarin: bleeding risk."
+              and all(i["summary"].count(". ") == 0 and i["summary"].endswith(".") for i in ix), str([i.get("summary") for i in ix]))
+        check("full leaflet section available and contains the quote",
+              all(len(i["section_text"]) > len(i["quote"]) and i["quote"] in i["section_text"] for i in ix))
+
     # 21. A quote altered by one word fails the verbatim check, and the startup dataset check rejects it
     import guarded_server as gs
     a, b, level, risk, leaflet_drug, quote = gs._INTERACTION_DATA[0]

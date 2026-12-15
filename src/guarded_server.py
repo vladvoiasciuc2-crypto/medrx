@@ -343,10 +343,14 @@ def _refused(reason: str, rule: str, detail: str) -> dict:
 
 
 def _interaction(pair: frozenset, level: str) -> dict:
-    """One interaction with its stored leaflet quote, section and source (FR-03, NFR-02). No LLM involved."""
+    """One interaction with its stored leaflet quote, section and source (FR-03, NFR-02) and a template summary (FR-04).
+    No LLM involved."""
     leaflet_drug, quote = INTERACTION_QUOTES[pair]
     text = leaflet_section(leaflet_drug)
-    return {"drugs": sorted(pair), "level": level, "risk": INTERACTION_RISKS[pair],
+    a, b = sorted(pair)
+    # FR-04: one-sentence summary from a fixed template; the short paragraph is the verbatim quote itself.
+    summary = f"{level} interaction between {a} and {b}: {INTERACTION_RISKS[pair]}."
+    return {"drugs": [a, b], "level": level, "risk": INTERACTION_RISKS[pair], "summary": summary,
             "quote": quote, "quote_verified": quote_is_verbatim(quote, text),
             "leaflet_drug": leaflet_drug, "section": INTERACTIONS_SECTION,
             "source": f"drug://{leaflet_drug}/leaflet#interactions", "section_text": text,

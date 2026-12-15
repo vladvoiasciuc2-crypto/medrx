@@ -250,6 +250,11 @@
     .ix-quote { margin-top: 3px; padding-left: 6px; border-left: 2px solid currentColor; color: var(--text); }
     .ix-src { font-size: 10px; color: var(--muted); margin-top: 2px; }
     .ix-src .fict { color: var(--warn); font-weight: 600; }
+    .ix-summary { font-weight: 600; }
+    .ix-full { margin-top: 3px; color: var(--text); }
+    .ix-full summary { cursor: pointer; font-size: 11px; color: var(--accent); }
+    .ix-full .ix-section-title { font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .ix-full .ix-section { background: #fff; border: 1px solid var(--border); border-radius: 3px; padding: 4px 6px; margin-top: 2px; white-space: pre-wrap; }
     .ix.warnc { background: var(--warn-bg); color: var(--warn); border-left: 3px solid var(--warn); }
     .guardrails { margin-top: 8px; padding: 6px 8px; border: 1px dashed var(--border); border-radius: 3px; background: #fff; }
     .gr-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); margin-bottom: 3px; }
@@ -802,6 +807,14 @@
         `${i.fictional ? ' · <span class="fict">fictional teaching text, not an official leaflet</span>' : ""}</div>`;
     }
 
+    // FR-04: summary sentence (template) + short paragraph (the verbatim quote) + the full leaflet section on demand.
+    function fullSectionHtml(i) {
+      if (!i.section_text) return "";
+      return `<details class="ix-full"><summary>View full leaflet section</summary>` +
+        `<div class="ix-section-title">${escapeHtml(i.leaflet_drug || "")} leaflet · ${escapeHtml(i.section || "")}${i.fictional ? " (fictional teaching text)" : ""}</div>` +
+        `<div class="ix-section">${escapeHtml(i.section_text)}</div></details>`;
+    }
+
     function interactionsHtml(d) {
       const levels = [["HIGH", "high"], ["MODERATE", "mod"], ["LOW", "low"]];
       let list = Array.isArray(d.interactions) ? d.interactions : null;
@@ -809,8 +822,9 @@
         list = [];
         for (const [lvl] of levels) for (const p of (d[lvl.toLowerCase() + "_interactions"] || [])) list.push({ drugs: p, level: lvl, risk: "" });
       }
-      return levels.map(([lvl, cls]) => list.filter(i => i.level === lvl).map(i =>
-        `<div class="ix ${cls}">${lvl}: ${escapeHtml((i.drugs || []).join(" + "))}${i.risk ? ` <span class="risk">(${escapeHtml(i.risk)})</span>` : ""}${quoteHtml(i)}</div>`
+      return levels.map(([lvl, cls]) => list.filter(i => i.level === lvl).map(i => i.summary
+        ? `<div class="ix ix-card ${cls}"><div class="ix-summary">${escapeHtml(i.summary)}</div>${quoteHtml(i)}${fullSectionHtml(i)}</div>`
+        : `<div class="ix ${cls}">${lvl}: ${escapeHtml((i.drugs || []).join(" + "))}${i.risk ? ` <span class="risk">(${escapeHtml(i.risk)})</span>` : ""}${quoteHtml(i)}</div>`
       ).join("")).join("");
     }
 

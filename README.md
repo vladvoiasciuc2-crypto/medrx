@@ -87,6 +87,7 @@ Aspirin is classed as an NSAID in the dataset, so it is included in the NSAID ru
 - Autocomplete for drug entry (drug list loaded from `GET /drugs`, built-in list as fallback)
 - Risk description next to every interacting pair
 - Leaflet quote for every interaction (FR-03, NFR-02): severity + a short quote with section and source, stored in the dataset (never written by the LLM) and checked word for word against its leaflet section at startup. The section texts in `src/leaflets.py` are FICTIONAL teaching text built from the toy dataset, not official leaflet text, and the UI labels them so.
+- Result per interaction (FR-04): a one-sentence summary from a fixed template, a short paragraph that is the verbatim quote, and "View full leaflet section" to open the whole section. No LLM call is used for any of it.
 - "Guardrails applied" panel showing which rule decided each result
 - Duplicate drugs refused; same-class warning for 2+ NSAIDs or 2+ anticoagulants
 - History with search; click a history item to restore a proposal
